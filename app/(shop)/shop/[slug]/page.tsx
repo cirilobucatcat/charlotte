@@ -37,7 +37,7 @@ export default async function ProductPage({ params }: PageProps<"/shop/[slug]">)
   return (
     <>
       <div className="shell flex flex-wrap items-start gap-10 pt-6 pb-[72px] md:gap-[72px] md:pt-8 md:pb-[120px]">
-        <ProductGallery product={{ tint: tintColor(product.tint), artwork: getArtwork(product.slug) }} />
+        <ProductGallery product={{ tint: tintColor(product.tint), artwork: getArtwork(product.slug), photos: product.photos }} />
 
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-8 md:pt-4">
           <nav

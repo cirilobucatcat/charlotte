@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { Eyebrow } from "@/components/Eyebrow";
 import { ProductEditForm } from "@/components/ProductEditForm";
 import { TextLink } from "@/components/TextLink";
+import { Button } from "@/components/Button";
 import { requireAdmin } from "@/lib/admin";
 import { INVENTORY_PATH } from "@/lib/admin-paths";
 import { getEditableProduct } from "@/lib/inventory-data";
+import { duplicateProductAction } from "../actions";
 
 export default async function EditProductPage({ params }: PageProps<"/admin/inventory/[id]">) {
   await requireAdmin();
@@ -24,9 +26,17 @@ export default async function EditProductPage({ params }: PageProps<"/admin/inve
   return (
     <div className="flex flex-col gap-12">
       <section className="flex flex-col gap-5">
-        <TextLink href={INVENTORY_PATH} className="inline-flex h-11 items-center self-start">
-          Inventory
-        </TextLink>
+        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+          <TextLink href={INVENTORY_PATH} className="inline-flex h-11 items-center">
+            Inventory
+          </TextLink>
+          {/* Copies the saved Product (not its photos); the copy starts Hidden and opens here. */}
+          <form action={duplicateProductAction.bind(null, product.id)}>
+            <Button type="submit" variant="outline">
+              Duplicate
+            </Button>
+          </form>
+        </div>
         <Eyebrow line>Edit a Product</Eyebrow>
         <h1 className="font-serif text-[clamp(48px,5.6vw,80px)] leading-[0.95] font-normal tracking-[-0.02em]">
           {leading}
@@ -46,6 +56,8 @@ export default async function EditProductPage({ params }: PageProps<"/admin/inve
         origin={`${proto}://${host}`}
         initial={product.values}
         categories={product.categories}
+        initialPhotos={product.photos}
+        hasArtwork={product.hasArtwork}
       />
     </div>
   );

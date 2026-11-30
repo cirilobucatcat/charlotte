@@ -31,6 +31,8 @@ export function ProductCard({ product, showAdd = true }: { product: CataloguePro
           <ProductMedia
             slug={product.slug}
             tint={tintColor(product.tint)}
+            image={product.photos[0]?.url}
+            alt={product.photos[0]?.alt}
             className="transition-transform duration-600 ease-lift motion-safe:group-hover:-translate-y-1.5"
           />
           {badge && (

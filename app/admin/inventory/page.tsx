@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ButtonLink } from "@/components/Button";
 import { Eyebrow } from "@/components/Eyebrow";
 import { ProductThumb } from "@/components/ProductThumb";
 import { StatusControl } from "@/components/StatusControl";
@@ -22,6 +23,9 @@ export default async function InventoryPage() {
         <p className="max-w-[520px] text-lg leading-[1.7] font-light text-muted">
           Every Product, by Category. Change a Status with one tap and the shop updates straight away.
         </p>
+        <ButtonLink href={`${INVENTORY_PATH}/new`} className="self-start">
+          New Product
+        </ButtonLink>
       </section>
 
       {categories.length === 0 && <p className="text-[15px] font-light text-muted">There are no Categories yet.</p>}
@@ -64,7 +68,7 @@ function ProductRow({ product }: { product: InventoryProduct }) {
   return (
     <li className="relative flex flex-col gap-4 border-t border-line py-5 md:flex-row md:items-center md:justify-between md:gap-8">
       <div className="flex min-w-0 items-center gap-4">
-        <ProductThumb slug={product.slug} tint={product.tint} />
+        <ProductThumb slug={product.slug} tint={product.tint} image={product.photoUrl} />
         <div className="flex min-w-0 flex-col gap-1">
           <h3 className="font-serif text-[22px] leading-[1.05] font-normal">
             <Link
@@ -81,7 +85,12 @@ function ProductRow({ product }: { product: InventoryProduct }) {
         </div>
       </div>
       <div className="relative z-10 md:w-[360px] md:flex-none">
-        <StatusControl productId={product.id} productName={product.name} status={product.status} />
+        <StatusControl
+          productId={product.id}
+          productName={product.name}
+          status={product.status}
+          canLeaveHidden={product.canLeaveHidden}
+        />
       </div>
     </li>
   );

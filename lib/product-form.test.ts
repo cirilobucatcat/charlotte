@@ -6,6 +6,7 @@ import {
   parsePrice,
   priceInputValue,
   removeOptionAt,
+  validateNewProduct,
   validateProductForm,
   withDefaultOption,
   wordCount,
@@ -44,7 +45,7 @@ function form(changes: Partial<ProductFormValues> = {}): ProductFormValues {
 }
 
 function errorsFor(values: ProductFormValues) {
-  const result = validateProductForm(values, { categoryIds });
+  const result = validateProductForm(values, { categoryIds, canLeaveHidden: true });
   if (result.ok) throw new Error("expected errors");
   return result.errors;
 }
@@ -90,7 +91,7 @@ describe("validateProductForm", () => {
   it("accepts a good form and returns trimmed values with prices in cents", () => {
     const result = validateProductForm(
       form({ name: "  Strawberry Charlotte ", badge: " Eggless   option ", sizes: [{ ...form().sizes[0], price: "66.50" }] }),
-      { categoryIds },
+      { categoryIds, canLeaveHidden: true },
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -111,7 +112,7 @@ describe("validateProductForm", () => {
           },
         ],
       }),
-      { categoryIds },
+      { categoryIds, canLeaveHidden: true },
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -120,7 +121,7 @@ describe("validateProductForm", () => {
   });
 
   it("turns an empty badge into none", () => {
-    const result = validateProductForm(form({ badge: "  " }), { categoryIds });
+    const result = validateProductForm(form({ badge: "  " }), { categoryIds, canLeaveHidden: true });
     expect(result.ok && result.input.badge).toBeNull();
   });
 
@@ -133,7 +134,7 @@ describe("validateProductForm", () => {
   });
 
   it("allows a badge of up to three words, not four", () => {
-    expect(validateProductForm(form({ badge: "Small batch bake" }), { categoryIds }).ok).toBe(true);
+    expect(validateProductForm(form({ badge: "Small batch bake" }), { categoryIds, canLeaveHidden: true }).ok).toBe(true);
     expect(errorsFor(form({ badge: "Small batch bake daily" })).badge).toBe("Use 3 words or fewer.");
   });
 
@@ -168,7 +169,7 @@ describe("validateProductForm", () => {
     });
 
     it("lets the detail line be empty", () => {
-      expect(validateProductForm(form({ sizes: [{ ...form().sizes[0], detail: "" }] }), { categoryIds }).ok).toBe(true);
+      expect(validateProductForm(form({ sizes: [{ ...form().sizes[0], detail: "" }] }), { categoryIds, canLeaveHidden: true }).ok).toBe(true);
     });
   });
 
@@ -176,7 +177,7 @@ describe("validateProductForm", () => {
     const group = () => form().groups[0];
 
     it("are optional", () => {
-      expect(validateProductForm(form({ groups: [] }), { categoryIds }).ok).toBe(true);
+      expect(validateProductForm(form({ groups: [] }), { categoryIds, canLeaveHidden: true }).ok).toBe(true);
     });
 
     it("need a name", () => {
@@ -269,5 +270,46 @@ describe("describeField", () => {
     expect(describeField("groups.0.name")).toBe("Choice group 1 name");
     expect(describeField("groups.0.options")).toBe("Choice group 1 Options");
     expect(describeField("groups.2.options.1.name")).toBe("Choice group 3 Option 2");
+  });
+});
+
+describe("a Product with no image", () => {
+  const noImage = { categoryIds, canLeaveHidden: false };
+
+  it("cannot be Available or Sold out, and the Status says why", () => {
+    for (const status of ["available", "sold-out"]) {
+      const result = validateProductForm(form({ status }), noImage);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.errors.status).toBe("Add a photo before this Product can be Available or Sold out.");
+    }
+  });
+
+  it("can stay Hidden and be saved", () => {
+    expect(validateProductForm(form({ status: "hidden" }), noImage).ok).toBe(true);
+  });
+});
+
+describe("validateNewProduct", () => {
+  it("needs a name and one of the Categories", () => {
+    expect(validateNewProduct({ name: "", categoryId: "cat-1" }, categoryIds)).toEqual({
+      ok: false,
+      errors: { name: "Enter a name." },
+    });
+    expect(validateNewProduct({ name: "Vanilla Cupcakes", categoryId: "nope" }, categoryIds)).toEqual({
+      ok: false,
+      errors: { categoryId: "Choose a Category." },
+    });
+  });
+
+  it("trims the name", () => {
+    expect(validateNewProduct({ name: "  Vanilla Cupcakes ", categoryId: "cat-2" }, categoryIds)).toEqual({
+      ok: true,
+      input: { name: "Vanilla Cupcakes", categoryId: "cat-2" },
+    });
+  });
+
+  it("keeps the name short", () => {
+    const result = validateNewProduct({ name: "a".repeat(121), categoryId: "cat-1" }, categoryIds);
+    expect(result).toEqual({ ok: false, errors: { name: "Use 120 characters or fewer." } });
   });
 });

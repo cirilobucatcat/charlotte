@@ -79,6 +79,11 @@ const fallback: Artwork = {
   badgeTone: "light",
 };
 
+/** Whether a Product has artwork of its own in code (the starting Products), rather than the fallback. */
+export function hasArtwork(slug: string): boolean {
+  return slug in artwork;
+}
+
 export function getArtwork(slug: string): Artwork {
   return artwork[slug] ?? fallback;
 }

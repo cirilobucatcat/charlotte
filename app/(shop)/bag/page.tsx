@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 export default async function BagPage() {
   const { products } = await getCatalogue();
   const appearance: BagAppearance = Object.fromEntries(
-    products.map((p) => [p.slug, { tint: tintColor(p.tint), thumb: getArtwork(p.slug).thumb }]),
+    products.map((p) => [p.slug, { tint: tintColor(p.tint), thumb: getArtwork(p.slug).thumb, image: p.photos[0]?.url }]),
   );
 
   return <BagView catalogue={products.map(toBagProduct)} appearance={appearance} />;

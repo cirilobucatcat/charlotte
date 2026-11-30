@@ -13,6 +13,7 @@ export function ProductMedia({
   slug,
   tint,
   image,
+  alt = "",
   className,
   sizes = "(min-width: 768px) 320px, 50vw",
 }: {
@@ -20,6 +21,8 @@ export function ProductMedia({
   /** The Tint's hex colour. */
   tint: string;
   image?: string;
+  /** The photo's alt text; empty when the surrounding link already names the Product. */
+  alt?: string;
   className?: string;
   sizes?: string;
 }) {
@@ -27,7 +30,7 @@ export function ProductMedia({
   return (
     <Arch className={cn("aspect-3/4", className)} style={{ backgroundColor: tint }}>
       {image ? (
-        <Image src={image} alt="" fill sizes={sizes} className="object-cover" />
+        <Image src={image} alt={alt} fill sizes={sizes} className="object-cover object-bottom" />
       ) : (
         <CardCake
           variant={illustration.variant}

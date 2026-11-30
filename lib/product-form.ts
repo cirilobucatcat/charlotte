@@ -5,6 +5,7 @@
  */
 
 import { STATUSES, TAGS, TINTS, type Status, type TagId, type TintKey } from "./catalogue";
+import { NO_IMAGE_MESSAGE } from "./photos";
 
 export const MAX_BADGE_WORDS = 3;
 export const MIN_OPTIONS = 2;
@@ -98,7 +99,11 @@ const tooLong = (limit: number) => `Use ${limit} characters or fewer.`;
 /** Check a submitted form. Errors are in the order the fields appear, so the first is the first to fix. */
 export function validateProductForm(
   values: ProductFormValues,
-  context: { categoryIds: readonly string[] },
+  context: {
+    categoryIds: readonly string[];
+    /** Whether the Product has a photo or built-in artwork; without one it must stay Hidden. */
+    canLeaveHidden: boolean;
+  },
 ): ProductValidation {
   const errors: FormErrors = {};
 
@@ -124,6 +129,7 @@ export function validateProductForm(
   }
   if (!(values.tint in TINTS)) errors.tint = "Choose a Tint.";
   if (!(STATUSES as readonly string[]).includes(values.status)) errors.status = "Choose a Status.";
+  else if (values.status !== "hidden" && !context.canLeaveHidden) errors.status = NO_IMAGE_MESSAGE;
 
   const sizes: ProductInput["sizes"] = [];
   if (values.sizes.length === 0) errors.sizes = "Add at least one Size.";
@@ -188,6 +194,29 @@ export function validateProductForm(
       groups,
     },
   };
+}
+
+/** What "New Product" asks for: a name and a Category. Everything else starts empty and is filled in on the edit form. */
+export type NewProductValues = { name: string; categoryId: string };
+
+export type NewProductValidation =
+  | { ok: true; input: NewProductValues }
+  | { ok: false; errors: FormErrors };
+
+export function validateNewProduct(values: NewProductValues, categoryIds: readonly string[]): NewProductValidation {
+  const errors: FormErrors = {};
+  const name = values.name.trim();
+  if (!name) errors.name = "Enter a name.";
+  else if (name.length > MAX_NAME) errors.name = tooLong(MAX_NAME);
+  if (!categoryIds.includes(values.categoryId)) errors.categoryId = "Choose a Category.";
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, input: { name, categoryId: values.categoryId } };
+}
+
+/** A copy's name: "{name} (copy)", shortened so it still fits the name limit. */
+export function copyName(name: string): string {
+  const suffix = " (copy)";
+  return `${name.trim().slice(0, MAX_NAME - suffix.length).trimEnd()}${suffix}`;
 }
 
 /** The list with the item at `from` moved to `to`; the list itself when either is out of range. */

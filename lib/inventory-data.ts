@@ -2,8 +2,10 @@ import "server-only";
 import { and, asc, eq, inArray, max, notInArray } from "drizzle-orm";
 import type { Status } from "./catalogue";
 import { db } from "./db/client";
-import { categories, choiceGroups, options, products, sizes } from "./db/schema";
+import { hasArtwork } from "./artwork";
+import { categories, choiceGroups, options, productPhotos, products, sizes } from "./db/schema";
 import { groupInventory, type InventoryCategory } from "./inventory";
+import { canLeaveHidden, photoUrl } from "./photos";
 import { priceInputValue, type ProductFormValues, type ProductInput } from "./product-form";
 
 /*
@@ -20,14 +22,41 @@ export async function getInventory(): Promise<InventoryCategory[]> {
   const categoryRows = await db.select().from(categories).orderBy(asc(categories.position));
   const productRows = await db.select().from(products).orderBy(asc(products.position));
   const sizeRows = await db.select().from(sizes).orderBy(asc(sizes.position));
+  const photoRows = await db.select().from(productPhotos).orderBy(asc(productPhotos.position));
 
   return groupInventory(
     categoryRows,
-    productRows.map((p) => ({
-      ...p,
-      sizes: sizeRows.filter((s) => s.productId === p.id).map((s) => ({ priceCents: s.priceCents, isSample: s.isSamplePrice })),
-    })),
+    productRows.map((p) => {
+      const photos = photoRows.filter((photo) => photo.productId === p.id);
+      return {
+        ...p,
+        photoCount: photos.length,
+        mainPhotoUrl: photos[0] ? storedPhotoUrl(photos[0].path) : null,
+        sizes: sizeRows.filter((s) => s.productId === p.id).map((s) => ({ priceCents: s.priceCents, isSample: s.isSamplePrice })),
+      };
+    }),
   );
+}
+
+/** A stored photo's public address, or null when this server does not know the Supabase project's URL. */
+function storedPhotoUrl(path: string): string | null {
+  const base = process.env.SUPABASE_URL;
+  return base ? photoUrl(base, path) : null;
+}
+
+/** One photo as the edit form shows it. `alt` is what the Admin wrote ("" when it defaults to the name). */
+export type PhotoView = { id: string; url: string; alt: string };
+
+/** A Product's photos in order. */
+export async function getPhotoViews(productId: string): Promise<PhotoView[]> {
+  const rows = await db.select().from(productPhotos).where(eq(productPhotos.productId, productId)).orderBy(asc(productPhotos.position));
+  return rows.map((row) => ({ id: row.id, url: storedPhotoUrl(row.path) ?? "", alt: row.alt ?? "" }));
+}
+
+/** Every Category in order, hidden ones included, for choosing where a new Product goes. */
+export async function getCategoryOptions(): Promise<{ id: string; name: string; hidden: boolean }[]> {
+  const rows = await db.select().from(categories).orderBy(asc(categories.position));
+  return rows.map((c) => ({ id: c.id, name: c.name, hidden: c.hidden }));
 }
 
 /** The IDs of every Category, for checking the Category a Product is saved into. */
@@ -35,11 +64,29 @@ export async function getCategoryIds(): Promise<string[]> {
   return (await db.select({ id: categories.id }).from(categories)).map((c) => c.id);
 }
 
-/** Sets a Product's Status. Returns false when there is no such Product. */
-export async function updateProductStatus(id: string, status: Status): Promise<boolean> {
-  if (!isId(id)) return false;
-  const updated = await db.update(products).set({ status }).where(eq(products.id, id)).returning({ id: products.id });
-  return updated.length > 0;
+/** What decides whether a Product may leave Hidden: its photos and its built-in artwork. */
+export async function getImageState(id: string): Promise<{ slug: string; status: Status; canLeaveHidden: boolean } | null> {
+  if (!isId(id)) return null;
+  const [product] = await db.select({ slug: products.slug, status: products.status }).from(products).where(eq(products.id, id)).limit(1);
+  if (!product) return null;
+  const photos = await db.select({ id: productPhotos.id }).from(productPhotos).where(eq(productPhotos.productId, id));
+  return {
+    slug: product.slug,
+    status: product.status,
+    canLeaveHidden: canLeaveHidden({ photoCount: photos.length, hasArtwork: hasArtwork(product.slug) }),
+  };
+}
+
+/**
+ * Sets a Product's Status. "missing" when there is no such Product; "no-image" when it has neither
+ * a photo nor built-in artwork and so has to stay Hidden.
+ */
+export async function updateProductStatus(id: string, status: Status): Promise<"ok" | "missing" | "no-image"> {
+  const state = await getImageState(id);
+  if (!state) return "missing";
+  if (status !== "hidden" && !state.canLeaveHidden) return "no-image";
+  await db.update(products).set({ status }).where(eq(products.id, id));
+  return "ok";
 }
 
 export type EditableProduct = {
@@ -47,6 +94,9 @@ export type EditableProduct = {
   slug: string;
   values: ProductFormValues;
   categories: { id: string; name: string; hidden: boolean }[];
+  photos: PhotoView[];
+  /** Whether it has artwork of its own in code, so it can be shown without a photo. */
+  hasArtwork: boolean;
 };
 
 /** A Product with everything its edit form holds, or null when there is no such Product. */
@@ -69,6 +119,8 @@ export async function getEditableProduct(id: string): Promise<EditableProduct | 
   return {
     id: product.id,
     slug: product.slug,
+    photos: await getPhotoViews(id),
+    hasArtwork: hasArtwork(product.slug),
     categories: categoryRows.map((c) => ({ id: c.id, name: c.name, hidden: c.hidden })),
     values: {
       name: product.name,
