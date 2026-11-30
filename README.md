@@ -54,7 +54,7 @@ The browser tests need the local Supabase stack (`npx supabase start`), as ADR-0
 
 The journeys find things by role, label and visible text rather than class names, and they spell out product names and prices instead of importing `lib/products`. That way they check what customers see rather than what the code says.
 
-Journeys that change data (`e2e/catalogue-changes.spec.ts`: a Hidden Product, a Sold out Product) share one database, so they run last, one project at a time. `e2e/db.ts` resets the database to the starting data around them, changes it directly (for example sets a Status), and then refreshes the storefront's cached catalogue through `POST /api/revalidate`. That route answers 404 unless `REVALIDATE_TOKEN` is set.
+Journeys that change data (`e2e/catalogue-changes.spec.ts`, plus `e2e/inventory.spec.ts` for the Inventory list and Status and `e2e/edit-product.spec.ts` for editing a Product, which sign in for real and change data through Inventory itself) share one database, so they run last, one project at a time. `e2e/db.ts` resets the database to the starting data around them, changes it directly (for example sets a Status), and then refreshes the storefront's cached catalogue through `POST /api/revalidate`. That route answers 404 unless `REVALIDATE_TOKEN` is set.
 
 The admin journeys (`e2e/admin.spec.ts`) use the real sign-in link: they read it from the local Supabase test mailbox through its HTTP API (`e2e/mailbox.ts`). That needs `SUPABASE_ANON_KEY` where the app runs: in `.env.local` locally (the server reads it), and exported by CI. Each test gets its own approved address, because a sign-in link only works in the browser that asked for it. A successful sign-in saves the session to `e2e/.auth/` (git-ignored) for later Inventory journeys.
 
@@ -68,7 +68,8 @@ The [CI workflow](.github/workflows/ci.yml) runs on every pull request and on pu
 | `/shop/[slug]` | Product page (`/cakes/[slug]` redirects here permanently) |
 | `/bag` | Bag and order summary |
 | `/admin` | Inventory (private): redirects to `/admin/inventory` |
-| `/admin/inventory` | Inventory; a placeholder until the list arrives. Needs an approved Admin |
+| `/admin/inventory` | Inventory: every Product by Category, with Status controls. Needs an approved Admin |
+| `/admin/inventory/[id]` | Edit a Product: text, Badge, Tags, Tint, Message switch, Status, Sizes and Choice groups |
 | `/admin/sign-in` | Email field and "Send sign-in link" |
 | `/admin/confirm` | Where the emailed link lands; trades it for a session |
 
@@ -83,7 +84,10 @@ app/admin/            Inventory: its own layout, sign-in, confirm route, server 
 app/api/revalidate/   Cache refresh for the browser tests
 components/           Shared UI: Button, Arch, ProductCard, SizePicker, Accordion, ...
 components/illustrations/   Flat SVG cakes
-lib/catalogue-data.ts Server-only cached reads of the catalogue
+lib/catalogue-data.ts Server-only cached reads of the catalogue (the storefront)
+lib/inventory-data.ts Server-only, uncached reads and writes for Inventory
+lib/inventory.ts      Inventory list logic (lowest price, grouping), pure
+lib/product-form.ts   Product edit form values and validation, pure
 lib/catalogue.ts      Catalogue types and pure logic (filters, "from" price, defaults)
 lib/artwork.ts        Illustrations, hero palettes and slides, keyed by slug
 lib/bag.ts            Bag lines: merging, matching against the catalogue, totals
@@ -108,7 +112,8 @@ Products, Categories, Sizes, Choice groups and Options live in Postgres. The tab
 - **Tints and Tags** are fixed lists in code (`lib/catalogue.ts`); the database stores their keys.
 - **Artwork** (illustrations, hero cake palettes, bag thumbnails) stays in code, keyed by slug, in `lib/artwork.ts`, until photos replace it. The three hero slides stay in code too; a slide whose Product is Hidden drops out.
 - Prices are cents; `formatPrice` shows "$48" when whole and "$4.50" otherwise. "From" is the lowest Size price, and the first Size by position is selected by default.
-- Until Inventory exists, change the catalogue by editing the database directly (Supabase's table editor, or SQL), then wait for the cache to refresh (up to 5 minutes) or revalidate the `catalogue` tag.
+- Admins change Products in Inventory (`/admin/inventory`): a Status from the list, everything else on the Product's edit page. Saving refreshes the cached catalogue straight away (`updateTag`), so the shop shows the change without a redeploy. Categories (adding, renaming, hiding, ordering), new Products and photos still change by editing the database, then waiting for the cache to refresh (up to 5 minutes) or revalidating the `catalogue` tag.
+- Saving a Product is one transaction and the last save wins. Sizes, Choice groups and Options keep their IDs when edited, so Bag lines survive renames; removing one makes matching Bag lines unavailable.
 
 ### Bag
 

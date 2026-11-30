@@ -55,6 +55,12 @@ export async function setProductStatus(slug: string, status: "available" | "sold
   await refreshStorefront();
 }
 
+/** A Product's Status as the database holds it (not as any page shows it). */
+export async function productStatus(slug: string): Promise<string | undefined> {
+  const rows = await sql().unsafe(`select status from products where slug = ${literal(slug)}`);
+  return rows[0]?.status;
+}
+
 /** Approve an address to sign in to Inventory, as an Admin adding it in the Supabase dashboard would. */
 export async function addAdmin(email: string) {
   await sql().unsafe(`insert into admins (email) values (${literal(email)}) on conflict do nothing`);
