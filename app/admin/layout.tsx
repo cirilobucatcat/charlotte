@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { PlaceholderBar } from "@/components/Loading";
 import { getAdmin } from "@/lib/admin";
 import { INVENTORY_PATH } from "@/lib/admin-paths";
 import { signOut } from "./actions";
@@ -26,7 +27,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           >
             Inventory
           </Link>
-          <Suspense fallback={null}>
+          <Suspense fallback={<SignedInAsLoading />}>
             <SignedInAs />
           </Suspense>
         </div>
@@ -38,12 +39,21 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   );
 }
 
+/** Holds the height of `SignedInAs`. Both take their own row on phones, whatever the address. */
+function SignedInAsLoading() {
+  return (
+    <div className="flex h-11 items-center max-md:w-full">
+      <PlaceholderBar className="h-3 w-56" />
+    </div>
+  );
+}
+
 /** The signed-in address and "Sign out". Nothing when nobody is signed in. */
 async function SignedInAs() {
   const admin = await getAdmin();
   if (!admin) return null;
   return (
-    <div className="flex min-w-0 items-center gap-x-5">
+    <div className="flex min-w-0 items-center gap-x-5 max-md:w-full">
       <p className="min-w-0 truncate text-[15px] font-light text-muted">{admin.email}</p>
       <form action={signOut}>
         <button
