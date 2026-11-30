@@ -2,13 +2,19 @@ import { describe, expect, it } from "vitest";
 import { formatDate, formatPrice, pluralize } from "./format";
 
 describe("formatPrice", () => {
-  it("shows whole dollars with a dollar sign", () => {
-    expect(formatPrice(48)).toBe("$48");
+  it("shows whole dollars without decimals", () => {
+    expect(formatPrice(4800)).toBe("$48");
     expect(formatPrice(0)).toBe("$0");
   });
 
-  it("does not add decimals or thousands separators", () => {
-    expect(formatPrice(1250)).toBe("$1250");
+  it("shows two decimals when there are cents", () => {
+    expect(formatPrice(450)).toBe("$4.50");
+    expect(formatPrice(4805)).toBe("$48.05");
+    expect(formatPrice(99)).toBe("$0.99");
+  });
+
+  it("does not add thousands separators", () => {
+    expect(formatPrice(125000)).toBe("$1250");
   });
 });
 

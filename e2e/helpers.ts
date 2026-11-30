@@ -1,9 +1,10 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /*
- * What a customer sees today. These are written out here on purpose rather than
- * imported from lib/products: the journeys must keep passing when the catalogue
- * moves to the database, which is how we know customers see no difference.
+ * What a customer sees with the starting data. These are written out here on
+ * purpose rather than imported from the app: the journeys check what customers
+ * see, not what the code says, so a change to the catalogue code cannot hide a
+ * change to what customers see.
  */
 export const strawberry = {
   name: "Strawberry Charlotte",

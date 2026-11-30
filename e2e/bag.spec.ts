@@ -26,7 +26,7 @@ async function bagWithMidnight(page: Page, isMobile: boolean) {
 
 /** Add an 8″ Strawberry Charlotte with a sponge, Message and date from its page, then open the Bag. */
 async function bagWithConfiguredStrawberry(page: Page) {
-  await page.goto(`/cakes/${strawberry.slug}`);
+  await page.goto(`/shop/${strawberry.slug}`);
   await chooseOptions(page, { size: "8″", sponge: "Dark chocolate", message: MESSAGE, date: DATE });
   await addToBagButton(page).click();
   await page.getByRole("status").getByRole("link", { name: "view bag" }).click();
@@ -35,7 +35,7 @@ async function bagWithConfiguredStrawberry(page: Page) {
 
 test.describe("Add to bag", () => {
   test("a cake with a Size, sponge, Message and date lands in the Bag, and delivery adds the fee", async ({ page }) => {
-    await page.goto(`/cakes/${strawberry.slug}`);
+    await page.goto(`/shop/${strawberry.slug}`);
     await chooseOptions(page, { size: "8″", sponge: "Dark chocolate", message: MESSAGE, date: DATE });
 
     await expect(page.getByRole("group", { name: "Size" }).getByRole("button", { name: /^8″/, pressed: true })).toBeVisible();
@@ -160,5 +160,31 @@ test.describe("In the Bag", () => {
     await expect(line).toContainText("$64");
     await expect(headerBag(page, 1)).toBeVisible();
     await expect(summary(page)).toContainText(/Total\s*\$64/);
+  });
+});
+
+test.describe("An old Bag", () => {
+  test("a Bag saved in the v1 format is cleared on load", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => {
+      const v1Line = {
+        id: "strawberry-charlotte|6″|Vanilla chiffon||",
+        slug: "strawberry-charlotte",
+        size: "6″",
+        sponge: "Vanilla chiffon",
+        message: "",
+        date: "",
+        qty: 2,
+        unitPrice: 48,
+      };
+      window.localStorage.setItem("charlotte:cart:v1", JSON.stringify({ items: [v1Line], mode: "pickup" }));
+    });
+
+    await page.goto("/bag");
+
+    await expect(page.getByText("Your bag is empty")).toBeVisible();
+    await expect(bagLine(page, strawberry.name)).toHaveCount(0);
+    await expect(headerBag(page, 0)).toBeVisible();
+    expect(await page.evaluate(() => window.localStorage.getItem("charlotte:cart:v1"))).toBeNull();
   });
 });

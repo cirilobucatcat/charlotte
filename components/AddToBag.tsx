@@ -3,20 +3,29 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { cn } from "@/lib/cn";
-import { defaultSponge, getProduct } from "@/lib/products";
 import { buttonClasses } from "./Button";
 import { CheckIcon, PlusIcon } from "./icons";
 
 /**
- * Quick add from a product card: adds one of the default size and sponge.
- * `outline` is the desktop pill; `icon` is the 44px "+" on mobile cards.
+ * Quick add from a product card: adds one of the default Size and Options,
+ * which the server works out and passes in. `outline` is the desktop pill;
+ * `icon` is the 44px "+" on mobile cards. A Sold out Product gets a disabled
+ * button whose label says why.
  */
 export function QuickAddButton({
   slug,
+  name,
+  sizeId,
+  options,
+  soldOut,
   variant,
   className,
 }: {
   slug: string;
+  name: string;
+  sizeId: string;
+  options: Record<string, string>;
+  soldOut: boolean;
   variant: "outline" | "icon";
   className?: string;
 }) {
@@ -33,20 +42,8 @@ export function QuickAddButton({
     [],
   );
 
-  const product = getProduct(slug);
-  if (!product) return null;
-
   function handleClick() {
-    if (!product) return;
-    add({
-      slug: product.slug,
-      size: product.sizes[0].label,
-      sponge: defaultSponge(product),
-      message: "",
-      date: "",
-      qty: 1,
-      unitPrice: product.sizes[0].price,
-    });
+    add({ slug, name, sizeId, options, message: "", date: "", qty: 1 });
     setAdded(true);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setAdded(false), 1600);
@@ -57,9 +54,10 @@ export function QuickAddButton({
       <button
         type="button"
         onClick={handleClick}
-        aria-label={added ? `${product.name} added to bag` : `Add ${product.name} to bag`}
+        disabled={soldOut}
+        aria-label={soldOut ? `${name} is sold out` : added ? `${name} added to bag` : `Add ${name} to bag`}
         className={cn(
-          "flex size-11 cursor-pointer items-center justify-center rounded-full bg-ink text-ground",
+          "flex size-11 cursor-pointer items-center justify-center rounded-full bg-ink text-ground disabled:cursor-not-allowed disabled:opacity-60",
           className,
         )}
       >
@@ -69,8 +67,13 @@ export function QuickAddButton({
   }
 
   return (
-    <button type="button" onClick={handleClick} className={buttonClasses("outline", className)}>
-      <span aria-live="polite">{added ? "Added to bag" : "Add to bag"}</span>
+    <button
+      type="button"
+      onClick={handleClick}
+      disabled={soldOut}
+      className={buttonClasses("outline", className)}
+    >
+      <span aria-live="polite">{soldOut ? "Sold out" : added ? "Added to bag" : "Add to bag"}</span>
     </button>
   );
 }

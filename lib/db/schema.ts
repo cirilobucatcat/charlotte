@@ -1,0 +1,78 @@
+import { sql } from "drizzle-orm";
+import { boolean, check, integer, pgEnum, pgTable, text, uuid } from "drizzle-orm/pg-core";
+
+/*
+ * The catalogue. Row Level Security is on for every table and there are no
+ * policies, so the public Supabase key reads nothing: all access goes through
+ * server-only code connecting with the database owner (see lib/db/client.ts).
+ *
+ * Tints and Tags are fixed lists in code (lib/catalogue.ts); the columns store
+ * their keys.
+ */
+
+export const productStatus = pgEnum("product_status", ["available", "sold-out", "hidden"]);
+
+export const categories = pgTable("categories", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  /** Used by the collection filter; falls back to `name`. */
+  shortName: text("short_name"),
+  position: integer().notNull(),
+  hidden: boolean().notNull().default(false),
+}).enableRLS();
+
+export const products = pgTable("products", {
+  id: uuid().primaryKey().defaultRandom(),
+  /** Fixed once created (ADR-0002). */
+  slug: text().notNull().unique(),
+  name: text().notNull(),
+  categoryId: uuid("category_id")
+    .notNull()
+    .references(() => categories.id, { onDelete: "restrict" }),
+  notes: text().notNull().default(""),
+  description: text().notNull().default(""),
+  ingredients: text().notNull().default(""),
+  badge: text(),
+  tags: text().array().notNull().default(sql`'{}'::text[]`),
+  tint: text().notNull(),
+  status: productStatus().notNull().default("hidden"),
+  allowsMessage: boolean("allows_message").notNull().default(false),
+  /** Order within the Category. */
+  position: integer().notNull(),
+}).enableRLS();
+
+export const sizes = pgTable(
+  "sizes",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    label: text().notNull(),
+    detail: text().notNull().default(""),
+    priceCents: integer("price_cents").notNull(),
+    position: integer().notNull(),
+    /** True until the price has been confirmed as real. */
+    isSamplePrice: boolean("is_sample_price").notNull().default(false),
+  },
+  (t) => [check("sizes_price_cents_nonnegative", sql`${t.priceCents} >= 0`)],
+).enableRLS();
+
+export const choiceGroups = pgTable("choice_groups", {
+  id: uuid().primaryKey().defaultRandom(),
+  productId: uuid("product_id")
+    .notNull()
+    .references(() => products.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  position: integer().notNull(),
+}).enableRLS();
+
+export const options = pgTable("options", {
+  id: uuid().primaryKey().defaultRandom(),
+  choiceGroupId: uuid("choice_group_id")
+    .notNull()
+    .references(() => choiceGroups.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  position: integer().notNull(),
+  isDefault: boolean("is_default").notNull().default(false),
+}).enableRLS();

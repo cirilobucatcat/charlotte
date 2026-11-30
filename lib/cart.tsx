@@ -1,57 +1,45 @@
 "use client";
 
 import { createContext, use, useMemo, useSyncExternalStore, type ReactNode } from "react";
-import { getProduct } from "./products";
+import { addLine, clampQty, lineId, type BagLine, type Fulfilment, type NewBagLine } from "./bag";
 
-export type Fulfilment = "pickup" | "delivery";
+type CartState = { items: BagLine[]; mode: Fulfilment };
 
-export type LineItem = {
-  id: string;
-  slug: string;
-  size: string;
-  sponge: string;
-  message: string;
-  date: string;
-  qty: number;
-  unitPrice: number;
-};
-
-export type NewLineItem = Omit<LineItem, "id">;
-
-type CartState = { items: LineItem[]; mode: Fulfilment };
-
-export const DELIVERY_FEE = 8; // sample price
-export const MIN_QTY = 1;
-export const MAX_QTY = 9;
-
-const STORAGE_KEY = "charlotte:cart:v1";
+const STORAGE_KEY = "charlotte:cart:v2";
+/** The Bag's old format: lines held a size label, a sponge name and a price. Cleared on load. */
+const LEGACY_STORAGE_KEY = "charlotte:cart:v1";
 const EMPTY: CartState = { items: [], mode: "pickup" };
 
 /*
- * The cart lives in a tiny external store backed by localStorage and read
- * through useSyncExternalStore. The server snapshot is always the empty cart,
- * so hydration matches and the stored cart appears right after.
+ * The Bag lives in a tiny external store backed by localStorage and read
+ * through useSyncExternalStore. The server snapshot is always the empty Bag,
+ * so hydration matches and the stored Bag appears right after.
+ *
+ * The store knows nothing about the catalogue: matching lines against current
+ * Products, Sizes and Options is done where the data is (lib/bag.ts).
  */
 let state: CartState = EMPTY;
 let loaded = false;
 const listeners = new Set<() => void>();
 
-export function clampQty(qty: number) {
-  return Math.min(MAX_QTY, Math.max(MIN_QTY, Math.round(qty)));
+function isOptions(value: unknown): value is Record<string, string> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((v) => typeof v === "string")
+  );
 }
 
-/**
- * Rebuild a stored line from current product data. The stored price and id are
- * never trusted: the price comes from the product's size, the id is recomputed.
- * Returns null for lines whose product, size or sponge no longer exist.
- */
-function toLineItem(value: unknown): LineItem | null {
+/** Rebuild a stored line, recomputing its id. Returns null for anything malformed. */
+function toLine(value: unknown): BagLine | null {
   if (typeof value !== "object" || value === null) return null;
   const v = value as Record<string, unknown>;
   if (
     typeof v.slug !== "string" ||
-    typeof v.size !== "string" ||
-    typeof v.sponge !== "string" ||
+    typeof v.name !== "string" ||
+    typeof v.sizeId !== "string" ||
+    !isOptions(v.options) ||
     typeof v.message !== "string" ||
     typeof v.date !== "string" ||
     typeof v.qty !== "number" ||
@@ -59,19 +47,14 @@ function toLineItem(value: unknown): LineItem | null {
   ) {
     return null;
   }
-  const product = getProduct(v.slug);
-  const size = product?.sizes.find((s) => s.label === v.size);
-  if (!product || !size) return null;
-  if (product.sponges ? !product.sponges.includes(v.sponge) : v.sponge !== "") return null;
-
-  const item: NewLineItem = {
-    slug: product.slug,
-    size: size.label,
-    sponge: v.sponge,
+  const item: NewBagLine = {
+    slug: v.slug,
+    name: v.name,
+    sizeId: v.sizeId,
+    options: v.options,
     message: v.message.trim(),
     date: v.date,
     qty: clampQty(v.qty),
-    unitPrice: size.price,
   };
   return { ...item, id: lineId(item) };
 }
@@ -80,14 +63,10 @@ function parse(raw: string | null): CartState {
   if (!raw) return EMPTY;
   try {
     const data = JSON.parse(raw) as { items?: unknown; mode?: unknown };
-    const items: LineItem[] = [];
+    let items: BagLine[] = [];
     for (const stored of Array.isArray(data.items) ? data.items : []) {
-      const item = toLineItem(stored);
-      if (!item) continue;
-      // Lines that now share an id (e.g. after a price or whitespace fix) merge.
-      const twin = items.find((i) => i.id === item.id);
-      if (twin) twin.qty = clampQty(twin.qty + item.qty);
-      else items.push(item);
+      const line = toLine(stored);
+      if (line) items = addLine(items, line); // lines that now share an id merge
     }
     return { items, mode: data.mode === "delivery" ? "delivery" : "pickup" };
   } catch {
@@ -99,6 +78,7 @@ function getSnapshot() {
   if (!loaded) {
     loaded = true;
     try {
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
       state = parse(window.localStorage.getItem(STORAGE_KEY));
     } catch {
       state = EMPTY;
@@ -116,7 +96,7 @@ function emit() {
 }
 
 function onStorage(event: StorageEvent) {
-  // Another tab changed the cart (or cleared storage): re-read on next snapshot.
+  // Another tab changed the Bag (or cleared storage): re-read on next snapshot.
   if (event.key !== null && event.key !== STORAGE_KEY) return;
   loaded = false;
   emit();
@@ -136,27 +116,13 @@ function write(next: CartState) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
-    // Storage can be full or blocked; the cart still works for this visit.
+    // Storage can be full or blocked; the Bag still works for this visit.
   }
   emit();
 }
 
-/** Lines with the same product, size, sponge, message and date are the same line. */
-export function lineId(item: NewLineItem) {
-  return [item.slug, item.size, item.sponge, item.message.trim(), item.date].join("|");
-}
-
-/** Add an item to a list of lines: merge into the matching line, or append a new one. */
-export function addLine(items: LineItem[], item: NewLineItem): LineItem[] {
-  const id = lineId(item);
-  const existing = items.find((i) => i.id === id);
-  return existing
-    ? items.map((i) => (i.id === id ? { ...i, qty: clampQty(i.qty + item.qty) } : i))
-    : [...items, { ...item, message: item.message.trim(), id, qty: clampQty(item.qty) }];
-}
-
 const actions = {
-  add(item: NewLineItem) {
+  add(item: NewBagLine) {
     const current = getSnapshot();
     write({ ...current, items: addLine(current.items, item) });
   },
@@ -185,11 +151,9 @@ function subscribeNever() {
 
 type CartValue = CartState &
   typeof actions & {
+    /** Everything stored, unavailable lines included. */
     count: number;
-    subtotal: number;
-    fee: number;
-    total: number;
-    /** False during the server render and hydration, before the stored cart is read. */
+    /** False during the server render and hydration, before the stored Bag is read. */
     hydrated: boolean;
   };
 
@@ -205,9 +169,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<CartValue>(() => {
     const count = cart.items.reduce((sum, i) => sum + i.qty, 0);
-    const subtotal = cart.items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0);
-    const fee = cart.mode === "delivery" && subtotal > 0 ? DELIVERY_FEE : 0;
-    return { ...cart, ...actions, count, subtotal, fee, total: subtotal + fee, hydrated };
+    return { ...cart, ...actions, count, hydrated };
   }, [cart, hydrated]);
 
   return <CartContext value={value}>{children}</CartContext>;

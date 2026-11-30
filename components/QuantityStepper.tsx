@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { MAX_QTY, MIN_QTY } from "@/lib/cart";
+import { MAX_QTY, MIN_QTY } from "@/lib/bag";
 import { MinusIcon, PlusIcon } from "./icons";
 
 /**

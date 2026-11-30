@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Arch } from "@/components/Arch";
 import { ButtonLink } from "@/components/Button";
 import { Eyebrow } from "@/components/Eyebrow";
-import { HeroCarousel } from "@/components/HeroCarousel";
+import { HeroCarousel, type HeroSlide } from "@/components/HeroCarousel";
 import { ArrowRightIcon, ArrowUpRightIcon } from "@/components/icons";
 import { WeddingCake } from "@/components/illustrations/WeddingCake";
 import { Marquee } from "@/components/Marquee";
@@ -12,24 +12,47 @@ import { ProductGrid } from "@/components/ProductGrid";
 import { Sparkle } from "@/components/Sparkle";
 import { TextLink } from "@/components/TextLink";
 import { cn } from "@/lib/cn";
-import { products } from "@/lib/products";
+import { getArtwork, heroSlides } from "@/lib/artwork";
+import { buildFilters, fromPriceCents, type Catalogue } from "@/lib/catalogue";
+import { getCatalogue } from "@/lib/catalogue-data";
 
 /*
  * Below 768px the marquee and everything after the collection take
  * `order-1`, so the mobile page runs hero → collection like the app design.
  */
-export default function Home() {
+export default async function Home() {
+  const catalogue = await getCatalogue();
+
   return (
     <div className="flex flex-col">
-      <HeroCarousel intro={<HeroIntro />} />
+      <HeroCarousel intro={<HeroIntro />} slides={buildHeroSlides(catalogue)} />
       <Marquee className="max-md:order-1" />
-      <Collection />
+      <Collection catalogue={catalogue} />
       <Atelier />
       <Occasions />
       <Statement />
       <Newsletter />
     </div>
   );
+}
+
+/** The code-defined slides, minus any whose Product is Hidden. Names and prices come from the catalogue. */
+function buildHeroSlides({ products }: Catalogue): HeroSlide[] {
+  return heroSlides.flatMap((slide) => {
+    const product = products.find((p) => p.slug === slide.slug);
+    const colors = getArtwork(slide.slug).hero;
+    if (!product || !colors) return [];
+    return [
+      {
+        slug: slide.slug,
+        name: product.name,
+        notes: slide.notes,
+        panel: slide.panel,
+        fromCents: fromPriceCents(product.sizes),
+        colors,
+      },
+    ];
+  });
 }
 
 function HeroIntro() {
@@ -57,7 +80,7 @@ function HeroIntro() {
   );
 }
 
-function Collection() {
+function Collection({ catalogue }: { catalogue: Catalogue }) {
   return (
     <section id="shop" aria-labelledby="shop-heading" className="shell pt-0 pb-[72px] md:py-[120px]">
       <ProductGrid
@@ -73,9 +96,10 @@ function Collection() {
             </h2>
           </div>
         }
-        items={products.map((product) => ({
+        filters={buildFilters(catalogue.categories)}
+        items={catalogue.products.map((product) => ({
           slug: product.slug,
-          category: product.category,
+          categoryId: product.category.id,
           tags: product.tags,
           card: <ProductCard product={product} />,
         }))}
@@ -140,7 +164,7 @@ function Atelier() {
               </li>
             ))}
           </ol>
-          <ButtonLink href="/cakes/strawberry-charlotte" variant="pink" className="self-start">
+          <ButtonLink href="/shop/strawberry-charlotte" variant="pink" className="self-start">
             Start your design
             <ArrowRightIcon size={18} />
           </ButtonLink>

@@ -2,12 +2,12 @@
 
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { filters, matchesFilter, type FilterId, type Product } from "@/lib/products";
+import { matchesFilter, type Filter } from "@/lib/catalogue";
 
 export type GridItem = {
   slug: string;
-  category: Product["category"];
-  tags: string[];
+  categoryId: string;
+  tags: readonly string[];
   card: ReactNode;
 };
 
@@ -15,8 +15,16 @@ export type GridItem = {
  * Collection grid with working filters. Cards are rendered on the server and
  * passed in; this component only decides which ones are visible.
  */
-export function ProductGrid({ heading, items }: { heading: ReactNode; items: GridItem[] }) {
-  const [filter, setFilter] = useState<FilterId>("all");
+export function ProductGrid({
+  heading,
+  filters,
+  items,
+}: {
+  heading: ReactNode;
+  filters: Filter[];
+  items: GridItem[];
+}) {
+  const [filter, setFilter] = useState("all");
   const visible = items.filter((item) => matchesFilter(filter, item));
 
   return (

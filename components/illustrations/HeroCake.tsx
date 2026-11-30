@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { HeroColors } from "@/lib/products";
+import type { HeroColors } from "@/lib/artwork";
 
 const PEARLS: [number, number][] = [
   [58, 258], [70, 261], [82, 263], [94, 265], [106, 266], [118, 267], [130, 268], [142, 268],

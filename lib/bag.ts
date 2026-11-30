@@ -1,0 +1,111 @@
+/*
+ * The Bag's logic, with no React and no storage: what a Bag line is, how lines
+ * merge, and how stored lines are matched against current catalogue data. A line
+ * stores no price; totals always come from the catalogue passed in.
+ */
+
+export type Fulfilment = "pickup" | "delivery";
+
+export type BagLine = {
+  id: string;
+  slug: string;
+  /** The name the line was added under. Display only: it lets an unavailable line say what it was. */
+  name: string;
+  sizeId: string;
+  /** `{ choiceGroupId: optionId }` */
+  options: Record<string, string>;
+  message: string;
+  date: string;
+  qty: number;
+};
+
+export type NewBagLine = Omit<BagLine, "id">;
+
+export const DELIVERY_FEE_CENTS = 800; // sample price
+export const MIN_QTY = 1;
+export const MAX_QTY = 9;
+
+export function clampQty(qty: number) {
+  return Math.min(MAX_QTY, Math.max(MIN_QTY, Math.round(qty)));
+}
+
+/** Lines with the same Product, Size, Options, Message and date are the same line. */
+export function lineId(item: NewBagLine) {
+  const options = Object.entries(item.options)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([group, option]) => `${group}=${option}`)
+    .join(",");
+  return [item.slug, item.sizeId, options, item.message.trim(), item.date].join("|");
+}
+
+/** Add an item to a list of lines: merge into the matching line, or append a new one. */
+export function addLine(items: BagLine[], item: NewBagLine): BagLine[] {
+  const id = lineId(item);
+  const existing = items.find((i) => i.id === id);
+  return existing
+    ? items.map((i) => (i.id === id ? { ...i, qty: clampQty(i.qty + item.qty) } : i))
+    : [...items, { ...item, message: item.message.trim(), id, qty: clampQty(item.qty) }];
+}
+
+/** What the Bag page needs to know about one visible Product. */
+export type BagProduct = {
+  slug: string;
+  name: string;
+  soldOut: boolean;
+  sizes: { id: string; label: string; detail: string; priceCents: number }[];
+  choiceGroups: { id: string; name: string; options: { id: string; name: string }[] }[];
+};
+
+/** Visible Products only. A Product that is not in here is Hidden, in a hidden Category, or gone. */
+export type BagCatalogue = BagProduct[];
+
+export type ResolvedLine =
+  | {
+      status: "available";
+      line: BagLine;
+      product: BagProduct;
+      size: BagProduct["sizes"][number];
+      /** One name per Choice group, in the Product's group order. */
+      optionNames: string[];
+      unitPriceCents: number;
+      totalCents: number;
+    }
+  | { status: "unavailable"; line: BagLine };
+
+export type PricedBag = {
+  lines: ResolvedLine[];
+  subtotalCents: number;
+  feeCents: number;
+  totalCents: number;
+};
+
+function resolveLine(line: BagLine, catalogue: BagCatalogue): ResolvedLine {
+  const unavailable: ResolvedLine = { status: "unavailable", line };
+
+  const product = catalogue.find((p) => p.slug === line.slug);
+  if (!product || product.soldOut) return unavailable;
+
+  const size = product.sizes.find((s) => s.id === line.sizeId);
+  if (!size) return unavailable;
+
+  // The line must have exactly one Option for each of the Product's Choice groups.
+  const chosen = Object.keys(line.options);
+  if (chosen.length !== product.choiceGroups.length) return unavailable;
+  const optionNames: string[] = [];
+  for (const group of product.choiceGroups) {
+    const option = group.options.find((o) => o.id === line.options[group.id]);
+    if (!option) return unavailable;
+    optionNames.push(option.name);
+  }
+
+  const unitPriceCents = size.priceCents;
+  return { status: "available", line, product, size, optionNames, unitPriceCents, totalCents: unitPriceCents * line.qty };
+}
+
+/** Match stored lines against current catalogue data and price the ones that can still be bought. */
+export function resolveBag(lines: BagLine[], catalogue: BagCatalogue, mode: Fulfilment): PricedBag {
+  const resolved = lines.map((line) => resolveLine(line, catalogue));
+  const subtotalCents = resolved.reduce((sum, l) => sum + (l.status === "available" ? l.totalCents : 0), 0);
+  const feeCents = mode === "delivery" && subtotalCents > 0 ? DELIVERY_FEE_CENTS : 0;
+  return { lines: resolved, subtotalCents, feeCents, totalCents: subtotalCents + feeCents };
+}

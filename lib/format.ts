@@ -1,6 +1,8 @@
-/** Sample prices are whole dollars, so no decimals are shown. */
-export function formatPrice(amount: number) {
-  return `$${amount}`;
+/** Prices are stored in cents. Whole amounts show as "$48", others as "$4.50". */
+export function formatPrice(cents: number) {
+  const dollars = Math.floor(cents / 100);
+  const rest = cents % 100;
+  return rest === 0 ? `$${dollars}` : `$${dollars}.${String(rest).padStart(2, "0")}`;
 }
 
 export function pluralize(count: number, one: string, many: string) {

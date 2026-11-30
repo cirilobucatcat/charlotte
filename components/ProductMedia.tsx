@@ -1,35 +1,38 @@
 import Image from "next/image";
-import type { Product } from "@/lib/products";
+import { getArtwork } from "@/lib/artwork";
 import { cn } from "@/lib/cn";
 import { Arch } from "./Arch";
 import { CardCake } from "./illustrations/CardCake";
 
 /**
- * A product inside its arch. Renders the photo when `product.image` exists,
- * otherwise the flat illustration on the product's tint; the 3/4 arch keeps
- * the layout identical either way.
+ * A product inside its arch. Renders the photo when `image` is given,
+ * otherwise the flat illustration (keyed by slug) on the product's tint;
+ * the 3/4 arch keeps the layout identical either way.
  */
 export function ProductMedia({
-  product,
+  slug,
+  tint,
+  image,
   className,
   sizes = "(min-width: 768px) 320px, 50vw",
 }: {
-  product: Product;
+  slug: string;
+  /** The Tint's hex colour. */
+  tint: string;
+  image?: string;
   className?: string;
   sizes?: string;
 }) {
+  const { illustration } = getArtwork(slug);
   return (
-    <Arch className={cn("aspect-3/4", className)} style={{ backgroundColor: product.tint }}>
-      {product.image ? (
-        <Image src={product.image} alt="" fill sizes={sizes} className="object-cover" />
+    <Arch className={cn("aspect-3/4", className)} style={{ backgroundColor: tint }}>
+      {image ? (
+        <Image src={image} alt="" fill sizes={sizes} className="object-cover" />
       ) : (
         <CardCake
-          variant={product.illustration.variant}
-          colors={product.illustration.colors}
-          className={cn(
-            "mb-[8%] block h-auto",
-            product.illustration.variant === "petits" ? "w-[88%]" : "w-[84%]",
-          )}
+          variant={illustration.variant}
+          colors={illustration.colors}
+          className={cn("mb-[8%] block h-auto", illustration.variant === "petits" ? "w-[88%]" : "w-[84%]")}
         />
       )}
     </Arch>

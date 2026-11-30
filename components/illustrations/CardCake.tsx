@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { IllustrationVariant } from "@/lib/products";
+import type { IllustrationVariant } from "@/lib/artwork";
 
 type Colors = Record<string, string>;
 
