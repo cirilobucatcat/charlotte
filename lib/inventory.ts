@@ -3,9 +3,7 @@
  * covered by unit tests and safe in client components.
  */
 
-import { hasArtwork } from "./artwork";
 import { STATUSES, type Status } from "./catalogue";
-import { canLeaveHidden } from "./photos";
 
 export const STATUS_LABELS: Record<Status, string> = {
   available: "Available",
@@ -38,8 +36,6 @@ export type InventoryProduct = {
   fromIsSample: boolean;
   /** The main photo's address, or null when it has none (it then shows its built-in artwork). */
   photoUrl: string | null;
-  /** False for a Product with no photo and no built-in artwork: it has to stay Hidden. */
-  canLeaveHidden: boolean;
 };
 
 export type InventoryCategory = {
@@ -61,7 +57,6 @@ export function groupInventory(
     categoryId: string;
     position: number;
     sizes: readonly { priceCents: number; isSample: boolean }[];
-    photoCount: number;
     mainPhotoUrl: string | null;
   }[],
 ): InventoryCategory[] {
@@ -86,7 +81,6 @@ export function groupInventory(
             fromPriceCents: lowest?.priceCents ?? null,
             fromIsSample: lowest?.isSample ?? false,
             photoUrl: p.mainPhotoUrl,
-            canLeaveHidden: canLeaveHidden({ photoCount: p.photoCount, hasArtwork: hasArtwork(p.slug) }),
           };
         }),
     }));

@@ -10,8 +10,7 @@ import {
   savePhotoAlt,
   type PhotosResult,
 } from "@/app/admin/inventory/actions";
-import type { PhotoView } from "@/lib/inventory-data";
-import { MAX_PHOTOS, PHOTO_TYPES, validatePhotoFile } from "@/lib/photos";
+import { FULL_MESSAGE, MAX_PHOTOS, PHOTO_TYPES, TOO_BIG_MESSAGE, WRONG_TYPE_MESSAGE, validatePhotoFile, type PhotoView } from "@/lib/photos";
 import { Arch } from "./Arch";
 import { FieldError } from "./FormFields";
 import { TextField } from "./TextField";
@@ -71,7 +70,7 @@ export function ProductPhotos({
   async function upload(file: File) {
     setError(undefined);
     setMessage(undefined);
-    const problem = validatePhotoFile(file) ?? (photos.length >= MAX_PHOTOS ? `A Product can have ${MAX_PHOTOS} photos. Remove one to add another.` : null);
+    const problem = validatePhotoFile(file) ?? (photos.length >= MAX_PHOTOS ? FULL_MESSAGE : null);
     if (problem) {
       setError(problem);
       return;
@@ -96,7 +95,7 @@ export function ProductPhotos({
       if (!sent.ok) {
         setError(
           sent.status === 413 || sent.status === 415
-            ? "Use a JPEG, PNG or WebP photo of 5 MB or less."
+            ? `${WRONG_TYPE_MESSAGE} ${TOO_BIG_MESSAGE}`
             : "The photo could not be uploaded. Try again.",
         );
         return;

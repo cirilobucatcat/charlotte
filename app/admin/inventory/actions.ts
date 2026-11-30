@@ -14,7 +14,6 @@ import {
   getPhotoViews,
   saveProduct,
   updateProductStatus,
-  type PhotoView,
 } from "@/lib/inventory-data";
 import {
   addPhoto,
@@ -27,9 +26,12 @@ import {
 } from "@/lib/inventory-writes";
 import { createUploadTarget, photoIsStored, removeStoredPhotos } from "@/lib/photo-storage";
 import {
+  FULL_MESSAGE,
   MAX_PHOTOS,
   NO_IMAGE_MESSAGE,
+  canLeaveHidden,
   isPhotoPathOf,
+  type PhotoView,
   photoPath,
   validatePhotoFile,
 } from "@/lib/photos";
@@ -137,7 +139,7 @@ export type PhotosResult = { ok: true; photos: PhotoView[] } | { ok: false; erro
 
 const photosFailed = "The photos could not be changed. Check your connection and try again.";
 
-async function currentPhotos(productId: string): Promise<PhotosResult> {
+async function refreshedPhotos(productId: string): Promise<PhotosResult> {
   updateTag(CATALOGUE_TAG);
   return { ok: true, photos: await getPhotoViews(productId) };
 }
@@ -158,7 +160,7 @@ export async function requestPhotoUpload(productId: string, file: { type: string
   try {
     if (!(await getImageState(productId))) return { ok: false, error: "That Product no longer exists." };
     if ((await getPhotoViews(productId)).length >= MAX_PHOTOS) {
-      return { ok: false, error: `A Product can have ${MAX_PHOTOS} photos. Remove one to add another.` };
+      return { ok: false, error: FULL_MESSAGE };
     }
     const path = photoPath(productId, crypto.randomUUID(), file.type);
     return { ok: true, path, ...(await createUploadTarget(path)) };
@@ -181,10 +183,10 @@ export async function addUploadedPhoto(productId: string, path: string): Promise
       await removeStoredPhotos([path]).catch(() => {});
       return {
         ok: false,
-        error: result === "full" ? `A Product can have ${MAX_PHOTOS} photos. Remove one to add another.` : "That Product no longer exists.",
+        error: result === "full" ? FULL_MESSAGE : "That Product no longer exists.",
       };
     }
-    return await currentPhotos(productId);
+    return await refreshedPhotos(productId);
   } catch (error) {
     console.error("Adding a photo failed:", error);
     return { ok: false, error: photosFailed };
@@ -200,14 +202,14 @@ export async function removePhoto(productId: string, photoId: string): Promise<P
     if (!photo || !state) return { ok: false, error: "That photo no longer exists." };
 
     const remaining = (await getPhotoViews(productId)).length - 1;
-    if (remaining === 0 && state.status !== "hidden" && !hasArtwork(state.slug)) {
+    if (state.status !== "hidden" && !canLeaveHidden({ photoCount: remaining, hasArtwork: hasArtwork(state.slug) })) {
       return { ok: false, error: "This is the only photo. Set the Product to Hidden and save before removing it." };
     }
 
     // The file first: if Storage refuses, the photo stays listed rather than pointing at nothing.
     await removeStoredPhotos([photo.path]);
     await deletePhotoRecord(productId, photoId);
-    return await currentPhotos(productId);
+    return await refreshedPhotos(productId);
   } catch (error) {
     console.error("Removing a photo failed:", error);
     return { ok: false, error: photosFailed };
@@ -223,7 +225,7 @@ export async function movePhoto(productId: string, photoId: string, direction: "
     if (from === -1) return { ok: false, error: "That photo no longer exists." };
     const moved = moveItem(ids, from, direction === "earlier" ? from - 1 : from + 1);
     if (!(await reorderPhotos(productId, moved))) return { ok: false, error: photosFailed };
-    return await currentPhotos(productId);
+    return await refreshedPhotos(productId);
   } catch (error) {
     console.error("Moving a photo failed:", error);
     return { ok: false, error: photosFailed };
@@ -240,7 +242,7 @@ export async function savePhotoAlt(productId: string, photoId: string, alt: stri
 
   try {
     if (!(await setPhotoAlt(productId, photoId, text || null))) return { ok: false, error: "That photo no longer exists." };
-    return await currentPhotos(productId);
+    return await refreshedPhotos(productId);
   } catch (error) {
     console.error("Saving alt text failed:", error);
     return { ok: false, error: photosFailed };

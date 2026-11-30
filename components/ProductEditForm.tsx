@@ -5,8 +5,7 @@ import { saveProductForm } from "@/app/admin/inventory/actions";
 import { INVENTORY_PATH } from "@/lib/admin-paths";
 import { STATUSES, TAGS, TINTS, tintColor, type Status, type TagId, type TintKey } from "@/lib/catalogue";
 import { STATUS_LABELS } from "@/lib/inventory";
-import type { PhotoView } from "@/lib/inventory-data";
-import { NO_IMAGE_MESSAGE, canLeaveHidden as productCanLeaveHidden } from "@/lib/photos";
+import { NO_IMAGE_MESSAGE, PHOTO_RULES, canLeaveHidden as productCanLeaveHidden, type PhotoView } from "@/lib/photos";
 import {
   describeField,
   fieldId,
@@ -278,7 +277,7 @@ export function ProductEditForm({
 
       <Section
         title="Photos"
-        description="Up to 4 photos, JPEG, PNG or WebP, 5 MB each. The first is the main image. Photos are saved as soon as you change them."
+        description={`${PHOTO_RULES} Photos are saved as soon as you change them.`}
       >
         <ProductPhotos
           productId={productId}

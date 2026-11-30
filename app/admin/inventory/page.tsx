@@ -85,12 +85,7 @@ function ProductRow({ product }: { product: InventoryProduct }) {
         </div>
       </div>
       <div className="relative z-10 md:w-[360px] md:flex-none">
-        <StatusControl
-          productId={product.id}
-          productName={product.name}
-          status={product.status}
-          canLeaveHidden={product.canLeaveHidden}
-        />
+        <StatusControl productId={product.id} productName={product.name} status={product.status} />
       </div>
     </li>
   );

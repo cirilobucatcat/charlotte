@@ -5,7 +5,7 @@ import { db } from "./db/client";
 import { hasArtwork } from "./artwork";
 import { categories, choiceGroups, options, productPhotos, products, sizes } from "./db/schema";
 import { groupInventory, type InventoryCategory } from "./inventory";
-import { canLeaveHidden, photoUrl } from "./photos";
+import { canLeaveHidden, photoUrl, type PhotoView } from "./photos";
 import { priceInputValue, type ProductFormValues, type ProductInput } from "./product-form";
 
 /*
@@ -30,7 +30,6 @@ export async function getInventory(): Promise<InventoryCategory[]> {
       const photos = photoRows.filter((photo) => photo.productId === p.id);
       return {
         ...p,
-        photoCount: photos.length,
         mainPhotoUrl: photos[0] ? storedPhotoUrl(photos[0].path) : null,
         sizes: sizeRows.filter((s) => s.productId === p.id).map((s) => ({ priceCents: s.priceCents, isSample: s.isSamplePrice })),
       };
@@ -43,9 +42,6 @@ function storedPhotoUrl(path: string): string | null {
   const base = process.env.SUPABASE_URL;
   return base ? photoUrl(base, path) : null;
 }
-
-/** One photo as the edit form shows it. `alt` is what the Admin wrote ("" when it defaults to the name). */
-export type PhotoView = { id: string; url: string; alt: string };
 
 /** A Product's photos in order. */
 export async function getPhotoViews(productId: string): Promise<PhotoView[]> {
