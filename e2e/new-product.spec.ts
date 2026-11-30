@@ -142,12 +142,13 @@ test.describe("Photos", () => {
     await openEditor(page, strawberry.name);
 
     await addPhoto(page, 1, { name: "front.png", mimeType: "image/png", buffer: solidPng(237, 150, 215) });
-    await photoRow(page, 1).getByLabel("Alt text for photo 1").fill("The whole cake");
+    // Exact: the row's "Save alt text for photo 1" button would otherwise match too.
+    await photoRow(page, 1).getByLabel("Alt text for photo 1", { exact: true }).fill("The whole cake");
     await press(photoRow(page, 1).getByRole("button", { name: "Save alt text for photo 1" }));
     await expect(page.getByRole("status").filter({ hasText: "Alt text for photo 1 saved." })).toBeVisible();
 
     await addPhoto(page, 2, { name: "slice.png", mimeType: "image/png", buffer: solidPng(120, 160, 90) });
-    await photoRow(page, 2).getByLabel("Alt text for photo 2").fill("A slice of the cake");
+    await photoRow(page, 2).getByLabel("Alt text for photo 2", { exact: true }).fill("A slice of the cake");
     await press(photoRow(page, 2).getByRole("button", { name: "Save alt text for photo 2" }));
     await expect(page.getByRole("status").filter({ hasText: "Alt text for photo 2 saved." })).toBeVisible();
 
@@ -156,7 +157,7 @@ test.describe("Photos", () => {
 
     await openEditor(page, strawberry.name);
     await press(page.getByRole("button", { name: "Move photo 2 earlier" }));
-    await expect(photoRow(page, 1).getByLabel("Alt text for photo 1")).toHaveValue("A slice of the cake");
+    await expect(photoRow(page, 1).getByLabel("Alt text for photo 1", { exact: true })).toHaveValue("A slice of the cake");
 
     await page.goto("/");
     await expect(card(page, strawberry.name).getByRole("img", { name: "A slice of the cake" })).toBeVisible();

@@ -118,7 +118,11 @@ test.describe("Editing a Product", () => {
     await expect(page.getByLabel("Message on the cake")).toBeVisible();
 
     await openEditor(page, strawberry.name);
-    await page.getByRole("switch", { name: "Allows a Message" }).uncheck();
+    // The checkbox is visually hidden behind its drawn track, so click the label, as a person does.
+    const allowsMessage = page.getByRole("switch", { name: "Allows a Message" });
+    await expect(allowsMessage).toBeChecked();
+    await page.getByText("Allows a Message", { exact: true }).click();
+    await expect(allowsMessage).not.toBeChecked();
     await saveChanges(page);
 
     await page.goto(`/shop/${strawberry.slug}`);
