@@ -1,36 +1,45 @@
 # Charlotte — cake shop storefront
 
-Next.js 16.4 (App Router) + React 19 + TypeScript + Tailwind CSS v4. No component library, no icon package. UI only: there is no backend, and the cart lives in localStorage.
+Next.js 16.4 (App Router) + React 19 + TypeScript + Tailwind CSS v4. No component library, no icon package. The catalogue (Products, Categories, Sizes, Choice groups, Options) lives in Supabase Postgres, read through Drizzle by server-only code; the Bag (cart) lives in localStorage. Terms are defined in `GLOSSARY.md`; decisions in `docs/adr/`.
 
-Routes: `/` (home), `/cakes/[slug]` (product), `/bag`. The original design references (`Main`, `Product`, `MobileHome`, `MobileCart` `.dc.html`) are not committed. When asked to match "the reference", ask for them.
+Routes: `/` (home), `/shop/[slug]` (product; `/cakes/:slug` redirects there permanently), `/bag`. The original design references (`Main`, `Product`, `MobileHome`, `MobileCart` `.dc.html`) are not committed. When asked to match "the reference", ask for them.
 
 ## Commands
 
+- Needs a database: `npx supabase start` (Docker), then copy `.env.example` to `.env.local`. `next dev` and `next build` both read the catalogue. `npx supabase db reset` rebuilds the local database from `supabase/migrations` (schema and starting data). Stop it with `npx supabase stop`.
 - `npm run dev`: dev server on :3000 (writes to `.next/dev`, so it can run alongside a build)
 - `npm run build`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`: all must pass with zero errors
 - `npm run typecheck` (`next typegen && tsc --noEmit`): typecheck outside a build (`PageProps` / `LayoutProps` are generated globals)
-- `npm test`: Vitest unit tests, `lib/*.test.ts`
-- `npm run test:e2e`: Playwright journeys in `e2e/`, each run in desktop Chromium and phone WebKit (`npx playwright install chromium webkit` once). It builds and starts the production server itself, or reuses whatever is already on :3000. CI (`.github/workflows/ci.yml`) runs these checks on every PR
-- e2e tests select by role, label and visible text, never class names, and must not import `lib/products`: they spell out names and prices so they keep passing when the catalogue moves to the database
+- `npm test`: Vitest unit tests, `lib/*.test.ts` (pure logic only: Bag matching, prices, filters; no database)
+- `npm run db:generate`: write a new migration into `supabase/migrations` after editing `lib/db/schema.ts`
+- `npm run test:e2e`: Playwright journeys in `e2e/`, each run in desktop Chromium and phone WebKit (`npx playwright install chromium webkit` once). It builds and starts the production server itself (`PORT=3100` to use another port), or reuses whatever is already on that port; it needs the local Supabase stack. Journeys that change data (`e2e/catalogue-changes.spec.ts`) run last, one project at a time, and reset the database through `e2e/db.ts`, which also refreshes the storefront cache via `POST /api/revalidate`. CI (`.github/workflows/ci.yml`) starts Supabase and runs these checks on every PR
+- e2e tests select by role, label and visible text, never class names, and must not import app code (`lib/`): they spell out names and prices, so they check what customers see rather than what the code says
 
 ## Next.js 16 specifics (read `node_modules/next/dist/docs/` before changing routing or caching)
 
 - `cacheComponents` and `partialPrefetching` are on in `next.config.ts`. Tailwind runs through the `@tailwindcss/turbopack` loader there (there is no PostCSS config).
 - Dynamic routes need `generateStaticParams`. `dynamicParams` is not allowed; call `notFound()` for unknown params.
-- `app/cakes/[slug]/page.tsx` exports `ensureStatic = "navigation"`. Without it, the first request for an unknown slug returns 200 (the App Shell) instead of 404. Even with it, the 404's not-found UI renders client-side (framework behaviour).
+- `app/shop/[slug]/page.tsx` exports `ensureStatic = "navigation"`. Without it, the first request for an unknown slug returns 200 (the App Shell) instead of 404. Even with it, the 404's not-found UI renders client-side (framework behaviour).
 - Pages stay mounted but hidden after navigation (React `<Activity>`). Reset transient UI in a `useLayoutEffect` cleanup; see the "added" confirmation in `ProductPurchase.tsx`.
 
 ## Layout
 
-- `lib/products.ts`: product data, hero slides, filters. Prices are samples: whole dollars, marked `// sample price`. 8″/10″ prices = 6″ price + 16 / + 38.
-- `lib/cart.tsx`: `CartProvider` / `useCart()`. External store read through `useSyncExternalStore`; the server snapshot is always the empty cart, so hydration never mismatches. Use `hydrated` before showing cart-dependent UI such as the empty state. Storage key `charlotte:cart:v1`; lines merge on slug+size+sponge+message+date; qty is clamped to 1–9; delivery fee is $8.
-- `components/illustrations/`: flat SVG cakes ported verbatim from the references. Use `useId()` for gradient/path ids. `ProductMedia` switches to `next/image` when `product.image` is set; the arch layout stays the same.
+- `supabase/`: local stack config and `migrations/`. The schema migration is generated by drizzle-kit from `lib/db/schema.ts`; `*_starting_data.sql` is the starting data (the four Products, prices ×100, Sample price flag on). One source of truth: `supabase db reset` and the e2e reset helper both replay it.
+- `lib/db/`: `schema.ts` (Drizzle tables; Row Level Security is on with no policies, so the public key reads nothing) and `client.ts` (server-only; `DATABASE_URL`, `prepare: false` for Supabase's pooled connection).
+- `lib/catalogue-data.ts`: the only reader of the database. Server-only `'use cache'` functions (`getCatalogue`, `getProduct`, `getVisibleSlugs`) tagged `catalogue`, with a `cacheLife` that meets the `ensureStatic = "navigation"` limits (expire ≥ 5 min, stale ≥ 30 s, revalidate ≠ 0). Hidden Products and Products in a hidden Category never leave it. After changing data, call `revalidateTag(CATALOGUE_TAG, ...)`.
+- `lib/catalogue.ts`: catalogue types and pure logic, safe for client components: Tints (keys → hex), Tags, `fromPriceCents`, `defaultOptions`, `buildFilters` / `matchesFilter`, `relatedProducts`, `toBagProduct`. Client components never import `lib/catalogue-data.ts`; data reaches them as props from server components.
+- `lib/artwork.ts`: illustration, hero palette, bag thumbnail and badge tone, keyed by slug (a Product without an entry gets a fallback), plus the three code-defined hero slides.
+- `lib/bag.ts`: the Bag's pure logic. A line stores `{ slug, name, sizeId, options: { choiceGroupId: optionId }, message, date, qty }` and no price; `name` is display only, so an unavailable line can still say what it was. Lines merge on Product + Size + Options + Message + date; qty is clamped to 1–9; the delivery fee is $8. `resolveBag` matches lines against catalogue data and prices them: a line is unavailable when its Product is missing, Hidden or Sold out (or in a hidden Category), or its Size or an Option no longer exists. Unavailable lines stay in the Bag, show "No longer available", leave the total and offer only "Remove". Prices always come from current data.
+- `lib/cart.tsx`: `CartProvider` / `useCart()`. External store read through `useSyncExternalStore`; the server snapshot is always the empty cart, so hydration never mismatches. Use `hydrated` before showing cart-dependent UI such as the empty state. Storage key `charlotte:cart:v2`; the old `charlotte:cart:v1` is removed on load. The store knows nothing about the catalogue; `BagView` receives the visible catalogue from `app/bag/page.tsx` as props.
+- `lib/format.ts`: `formatPrice(cents)`: "$48" when whole, "$4.50" otherwise.
+- `app/api/revalidate`: refreshes the catalogue cache. Answers 404 unless `REVALIDATE_TOKEN` is set and sent as `x-revalidate-token`; it exists for the browser tests.
+- `components/illustrations/`: flat SVG cakes ported verbatim from the references. Use `useId()` for gradient/path ids. `ProductMedia` switches to `next/image` when an `image` is passed; the arch layout stays the same.
 - `components/icons.tsx`: line icons ported from the references (24px grid, 1.4 stroke). Add new icons here rather than installing `lucide-react`.
 
 ## Conventions
 
 - Server Components by default. Client islands: carousel, filters, cart UI, pickers/steppers, mobile menu/tab bar, newsletter form.
-- Keep markup server-rendered by passing it into client components as props (`HeroCarousel intro`, `ProductGrid items[].card`, `ProductPurchase heading/description`).
+- Keep markup server-rendered by passing it into client components as props (`HeroCarousel intro`, `ProductGrid items[].card`, `ProductPurchase heading/description`). Pass catalogue data the same way (`HeroCarousel slides`, `ProductPurchase product`, `BagView catalogue`); never import it from a client component.
 - There is no `tailwind-merge`, and `cn()` only joins strings. Never pass a class that conflicts with one a component already sets (e.g. `hidden` onto a base `inline-flex`): the winner depends on CSS order, not class order. Wrap the component instead, or write the classes out explicitly.
 - Dynamic colours from data (product tints, hero panels) go in `style={{ backgroundColor }}`, not generated class names.
 - Copy comes verbatim from the spec. Keep `[bracketed]` placeholders visible. Never invent reviews, ratings or stats.
@@ -80,12 +89,12 @@ Slow and quiet. Marquee loops every 16s; rotating badge turns once per 22s; prod
 
 ### Components
 
-`Button` / `ButtonLink`, `IconCircleButton`, `TextLink`, `Eyebrow`, `Arch` / `ArchGlow`, `Sparkle`, `icons.tsx`, `QuantityStepper`, `SegmentedControl`, `SizePicker`, `SpongePicker`, `Accordion`, `ProductCard` / `ProductMedia`, `Marquee`, `RotatingBadge`, and the cakes in `components/illustrations/`. Names in the Charlotte system → code: `IconButton` = `IconCircleButton`, `OptionCard` = `SizePicker` options, `Chip` = `SpongePicker` options, `CakeIllustration` = `components/illustrations/`, `FilterTabs` / `TabBar` / `BagSummary` live in `ProductGrid` / `MobileTabBar` / `BagView`.
+`Button` / `ButtonLink`, `IconCircleButton`, `TextLink`, `Eyebrow`, `Arch` / `ArchGlow`, `Sparkle`, `icons.tsx`, `QuantityStepper`, `SegmentedControl`, `SizePicker`, `ChoicePicker`, `Accordion`, `ProductCard` / `ProductMedia`, `Marquee`, `RotatingBadge`, and the cakes in `components/illustrations/`. Names in the Charlotte system → code: `IconButton` = `IconCircleButton`, `OptionCard` = `SizePicker` options, `Chip` = `ChoicePicker` options, `CakeIllustration` = `components/illustrations/`, `FilterTabs` / `TabBar` / `BagSummary` live in `ProductGrid` / `MobileTabBar` / `BagView`.
 
 - `Button` variants: `primary` (ink fill, `ground` label; hover turns `rose` with white text; one per view), `outline` (1px ink border, fills on hover; secondary actions and "Add to bag" on cards at `sm`), `pink` (pink fill, ink label; use on `ink` sections where an ink button would vanish). `TextLink` is the underlined uppercase link (`link-wipe`) that pairs with a primary button. Labels are verbs in sentence form ("Add to bag") rendered uppercase by CSS.
 - `IconCircleButton`: outline 52px for carousel arrows; solid 44px for the mobile card "+" (arch's bottom-right); soft favourite on an arch (uses `ground` so it reads on pink); ghost 44px for header icons.
-- Option cards (`SizePicker`): 2–4 options with a detail line; selected gets a 1px `ink` border, `surface` fill and a pink dot; serif 26px title, 12px `muted` detail. Use chips for short single-word choices; wrap a set in `role="group"` with an `aria-label`.
-- Badge: small uppercase pill at the bottom-left of its arch, one per product, two or three words ("Signature", "Eggless option").
+- Option cards (`SizePicker`): 2–4 options with a detail line; selected gets a 1px `ink` border, `surface` fill and a pink dot; serif 26px title, 12px `muted` detail. Use chips for short single-word choices; wrap a set in `role="group"` with an `aria-label`. `ChoicePicker` is one chip picker for one Choice group, labelled with the group's name; a Product renders one per group.
+- Badge: small uppercase pill at the bottom-left of its arch, one per product, two or three words ("Signature", "Eggless option"). A Sold out Product shows "Sold out" in place of its badge (on phones too), and its Add to bag buttons are disabled with the label saying why.
 - `QuantityStepper`: hairline pill, 1–9; `md` 60px beside Add to bag, `sm` 42px in bag lines. Pass a product `label` for the buttons. Removing a line is a separate "Remove" text button, not the minus at 1.
 - `Accordion`: native `<details>`, hairline rows, uppercase summaries, plus becomes minus; open the first row by default.
 - `Marquee`: one per page between hero and collection, decorative, italic serif words separated by pink sparkles. `RotatingBadge`: one per page, overlapping the hero arch's top-left edge. `Sparkle`: one or two per section; the only ornament.
@@ -107,12 +116,12 @@ Form error states, an empty-bag illustration, and a dark theme (the site is ligh
 - Below `md` (768px) the mobile references apply. The home page reorders to hero → collection, then the marquee and the rest (`max-md:order-1`). Cards become 2-up with a "+" button. The rotating badge is hidden on phones; the "New season" pill shows instead.
 - Nav links hide below 860px, where the menu button (a modal `<dialog>` sheet) takes over.
 - The tab bar is fixed and 82px tall below `md`. The bottom padding is on `<body>` (not `<main>`) so the footer isn't covered. The bag summary sticks at `bottom-[82px]` on mobile.
-- Collection filters: desktop shows All · Cakes · Petits · Eggless; mobile shows All · Cakes · Petits · Weddings · Gift boxes (driven by product `tags`).
+- Collection filters: All, then each shown Category by short name in position order, then the Tag filters (driven by product `tags`). With today's data desktop shows All · Cakes · Petits · Eggless; mobile shows All · Cakes · Petits · Weddings · Gift boxes. The product breadcrumb uses the Category's full name.
 - The marquee repeats its word list 4× and moves −25% per 16s, so it loops seamlessly at 1920px.
 
 ## Not implemented yet (placeholders)
 
-Search, account and saved (header/tab-bar buttons with no action), footer Care links (`href="#"`), checkout, newsletter backend (the form only shows a thank-you), and the bag's collection/delivery time picker. "Start your design" links to the Strawberry Charlotte product page.
+Search, account and saved (header/tab-bar buttons with no action), footer Care links (`href="#"`), checkout, newsletter backend (the form only shows a thank-you), and the bag's collection/delivery time picker. "Start your design" links to the Strawberry Charlotte product page. Inventory (managing the catalogue) and Admin sign-in are later slices of the same feature; until then the catalogue changes by editing the database.
 
 ## Agent skills
 

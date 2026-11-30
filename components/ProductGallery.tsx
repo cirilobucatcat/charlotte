@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
-import { getProduct, type Product } from "@/lib/products";
+import type { Artwork } from "@/lib/artwork";
 import { ArchGlow } from "./Arch";
 import { HeartIcon } from "./icons";
 import { CardCake } from "./illustrations/CardCake";
@@ -19,8 +19,10 @@ const viewLabels: Record<View, string> = {
   box: "Gift box",
 };
 
-function Thumb({ product, view }: { product: Product; view: View }) {
-  const { hero, illustration } = product;
+type GalleryProduct = { tint: string; artwork: Artwork; image?: string };
+
+function Thumb({ product, view }: { product: GalleryProduct; view: View }) {
+  const { hero, illustration } = product.artwork;
   if (view === "box") return <BoxView className="h-auto w-full" />;
   if (!hero) return <CardCake variant={illustration.variant} colors={illustration.colors} className="h-auto w-full" />;
   if (view === "slice") return <SliceView colors={hero} className="h-auto w-full" />;
@@ -28,8 +30,8 @@ function Thumb({ product, view }: { product: Product; view: View }) {
   return <FrontThumb colors={hero} className="h-auto w-full" />;
 }
 
-function MainView({ product, view }: { product: Product; view: View }) {
-  const { hero, illustration } = product;
+function MainView({ product, view }: { product: GalleryProduct; view: View }) {
+  const { hero, illustration } = product.artwork;
   if (view === "box") return <BoxView className="mb-[12%] h-auto w-[56%]" />;
   if (hero && view === "slice") return <SliceView colors={hero} className="mb-[18%] h-auto w-[70%]" />;
   if (hero && view === "top") return <TopView colors={hero} className="mb-[16%] h-auto w-[62%]" />;
@@ -46,10 +48,12 @@ function MainView({ product, view }: { product: Product; view: View }) {
   );
 }
 
-/** Thumbnail rail (vertical on desktop, a row on mobile) and the main pink arch. */
-export function ProductGallery({ slug }: { slug: string }) {
-  const product = getProduct(slug)!;
-  const views: View[] = product.hero ? ["front", "slice", "top", "box"] : ["front", "box"];
+/**
+ * Thumbnail rail (vertical on desktop, a row on mobile) and the main pink arch.
+ * `tint` is the Tint's hex colour; `artwork` is the Product's code-defined artwork.
+ */
+export function ProductGallery({ product }: { product: GalleryProduct }) {
+  const views: View[] = product.artwork.hero ? ["front", "slice", "top", "box"] : ["front", "box"];
   const [view, setView] = useState<View>("front");
   const [saved, setSaved] = useState(false);
 

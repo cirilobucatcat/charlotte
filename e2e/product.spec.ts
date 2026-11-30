@@ -7,6 +7,7 @@ import {
   petits,
   press,
   shownPrice,
+  strawberry,
 } from "./helpers";
 
 test.describe("Product page", () => {
@@ -14,13 +15,13 @@ test.describe("Product page", () => {
     await page.goto("/");
     await openFromGrid(page, midnight.name);
 
-    await expect(page).toHaveURL(`/cakes/${midnight.slug}`);
+    await expect(page).toHaveURL(`/shop/${midnight.slug}`);
     await expect(page.getByRole("heading", { level: 1, name: midnight.name })).toBeVisible();
     await expect(shownPrice(page)).toHaveText(`$${midnight.price["6″"]}`);
   });
 
   test("choosing another Size updates the price", async ({ page }) => {
-    await page.goto(`/cakes/${midnight.slug}`);
+    await page.goto(`/shop/${midnight.slug}`);
     const sizes = page.getByRole("group", { name: "Size" });
 
     await expect(sizes.getByRole("button", { name: /^6″/, pressed: true })).toBeVisible();
@@ -44,7 +45,7 @@ test.describe("Product page", () => {
     await press(filterTabs(page).getByRole("button", { name: "Petits", exact: true }));
     await openFromGrid(page, petits.name);
 
-    await expect(page).toHaveURL(`/cakes/${petits.slug}`);
+    await expect(page).toHaveURL(`/shop/${petits.slug}`);
     await expect(page.getByRole("heading", { level: 1, name: petits.name })).toBeVisible();
     await expect(shownPrice(page)).toHaveText(`$${petits.price}`);
     // The date is still asked for; only the message is not.
@@ -52,10 +53,20 @@ test.describe("Product page", () => {
     await expect(page.getByLabel("Message on the cake")).toHaveCount(0);
   });
 
-  test("an unknown slug under /cakes/ returns the 404 page", async ({ page }) => {
-    const response = await page.goto("/cakes/no-such-cake");
+  test("an unknown slug under /shop/ returns the 404 page", async ({ page }) => {
+    const response = await page.goto("/shop/no-such-cake");
 
     expect(response?.status()).toBe(404);
     await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+  });
+
+  test("the old /cakes/ address redirects permanently to /shop/", async ({ page, request }) => {
+    const redirect = await request.get(`/cakes/${strawberry.slug}`, { maxRedirects: 0 });
+    expect(redirect.status()).toBe(308);
+    expect(redirect.headers()["location"]).toContain(`/shop/${strawberry.slug}`);
+
+    await page.goto(`/cakes/${strawberry.slug}`);
+    await expect(page).toHaveURL(`/shop/${strawberry.slug}`);
+    await expect(page.getByRole("heading", { level: 1, name: strawberry.name })).toBeVisible();
   });
 });

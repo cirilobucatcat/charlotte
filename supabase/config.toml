@@ -1,0 +1,16 @@
+# Local Supabase stack (`supabase start`, needs Docker). Only what this repo changes is set here.
+project_id = "charlotte"
+
+[db]
+# Postgres on :54322 (user postgres, password postgres).
+port = 54322
+# Keep in step with the major version of the Supabase projects.
+major_version = 17
+
+[db.migrations]
+# The schema comes from lib/db/schema.ts via drizzle-kit, which writes into supabase/migrations.
+enabled = true
+
+[db.seed]
+# The starting data is a migration (supabase/migrations/*_starting_data.sql), so there is no seed file.
+enabled = false

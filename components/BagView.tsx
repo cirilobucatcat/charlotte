@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCart, type Fulfilment, type LineItem } from "@/lib/cart";
+import { useMemo } from "react";
+import type { Artwork } from "@/lib/artwork";
+import { resolveBag, type BagCatalogue, type Fulfilment, type ResolvedLine } from "@/lib/bag";
+import { useCart } from "@/lib/cart";
 import { formatDate, formatPrice, pluralize } from "@/lib/format";
-import { getProduct } from "@/lib/products";
 import { ArrowLeftIcon, ArrowRightIcon, CalendarIcon, ChevronRightIcon } from "./icons";
 import { MiniCake } from "./illustrations/CardCake";
 import { QuantityStepper } from "./QuantityStepper";
@@ -14,47 +16,79 @@ const modes: { value: Fulfilment; label: string }[] = [
   { value: "delivery", label: "Delivery" },
 ];
 
-function describe(item: LineItem) {
-  return [item.size, item.sponge, item.message && `“${item.message}”`, item.date && formatDate(item.date)]
-    .filter(Boolean)
-    .join(" · ");
+/** How a visible Product looks in the bag: its Tint's hex colour and its mini cake. */
+export type BagAppearance = Record<string, { tint: string; thumb: Artwork["thumb"] }>;
+
+/** Used behind the mini arch of a line whose Product is no longer shown. */
+const NO_TINT = "#FBE6F2";
+
+function describe(parts: (string | false | undefined)[]) {
+  return parts.filter(Boolean).join(" · ");
 }
 
-function BagLine({ item }: { item: LineItem }) {
+function BagLine({ resolved, appearance }: { resolved: ResolvedLine; appearance: BagAppearance }) {
   const { setQty, remove } = useCart();
-  const product = getProduct(item.slug);
-  if (!product) return null;
-  const href = `/cakes/${product.slug}`;
+  const { line } = resolved;
+  const available = resolved.status === "available";
+  const look = appearance[line.slug];
+  const href = `/shop/${line.slug}`;
+
+  const arch = (
+    <span
+      className="flex h-[104px] w-[82px] flex-none items-end justify-center overflow-hidden rounded-arch"
+      style={{ backgroundColor: look?.tint ?? NO_TINT }}
+    >
+      {look && <MiniCake {...look.thumb} className="mb-2 h-auto w-[66px]" />}
+    </span>
+  );
+
+  const details = available
+    ? describe([
+        resolved.size.label,
+        ...resolved.optionNames,
+        line.message && `“${line.message}”`,
+        line.date && formatDate(line.date),
+      ])
+    : describe([line.message && `“${line.message}”`, line.date && formatDate(line.date)]);
 
   return (
     <li className="flex gap-4 border-t border-line py-[18px]">
-      <Link
-        href={href}
-        tabIndex={-1}
-        aria-hidden="true"
-        className="flex h-[104px] w-[82px] flex-none items-end justify-center overflow-hidden rounded-arch"
-        style={{ backgroundColor: product.tint }}
-      >
-        <MiniCake {...product.thumb} className="mb-2 h-auto w-[66px]" />
-      </Link>
+      {available ? (
+        <Link href={href} tabIndex={-1} aria-hidden="true" className="flex-none">
+          {arch}
+        </Link>
+      ) : (
+        <span aria-hidden="true" className="flex-none opacity-60">
+          {arch}
+        </span>
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="font-serif text-[22px] leading-[1.05] font-normal">
-            <Link href={href} className="transition-colors hover:text-rose">
-              {product.name}
-            </Link>
+            {available ? (
+              <Link href={href} className="transition-colors hover:text-rose">
+                {line.name}
+              </Link>
+            ) : (
+              line.name
+            )}
           </h2>
-          <span className="text-[15px] font-medium">{formatPrice(item.unitPrice * item.qty)}</span>
+          {available && <span className="text-[15px] font-medium">{formatPrice(resolved.totalCents)}</span>}
         </div>
-        <p className="text-[13px] leading-normal font-light text-muted">{describe(item)}</p>
+        {!available && <p className="text-[13px] leading-normal font-medium text-ink">No longer available</p>}
+        {details && <p className="text-[13px] leading-normal font-light text-muted">{details}</p>}
         <div className="mt-1.5 flex items-center justify-between gap-3">
-          <QuantityStepper size="sm" value={item.qty} onChange={(qty) => setQty(item.id, qty)} label={product.name} />
+          {available ? (
+            <QuantityStepper size="sm" value={line.qty} onChange={(qty) => setQty(line.id, qty)} label={line.name} />
+          ) : (
+            <span />
+          )}
           <button
             type="button"
-            onClick={() => remove(item.id)}
+            onClick={() => remove(line.id)}
             className="h-11 cursor-pointer text-[11px] font-medium uppercase tracking-[0.16em] text-muted underline underline-offset-4 transition-colors hover:text-rose"
           >
-            Remove<span className="sr-only"> {product.name}</span>
+            Remove<span className="sr-only"> {line.name}</span>
           </button>
         </div>
       </div>
@@ -63,9 +97,14 @@ function BagLine({ item }: { item: LineItem }) {
 }
 
 /** The bag, built from the mobile reference; on desktop the summary becomes a right-hand card. */
-export function BagView() {
-  const { items, mode, setMode, count, subtotal, fee, total, hydrated } = useCart();
+export function BagView({ catalogue, appearance }: { catalogue: BagCatalogue; appearance: BagAppearance }) {
+  const { items, mode, setMode, count, hydrated } = useCart();
   const delivery = mode === "delivery";
+  const { lines, subtotalCents, feeCents, totalCents } = useMemo(
+    () => resolveBag(items, catalogue, mode),
+    [items, catalogue, mode],
+  );
+  const canCheckout = lines.some((l) => l.status === "available");
 
   return (
     <div className="shell pt-3.5 md:pt-8 md:pb-[120px]">
@@ -88,8 +127,8 @@ export function BagView() {
 
           {hydrated && items.length > 0 && (
             <ul className="flex flex-col">
-              {items.map((item) => (
-                <BagLine key={item.id} item={item} />
+              {lines.map((resolved) => (
+                <BagLine key={resolved.line.id} resolved={resolved} appearance={appearance} />
               ))}
             </ul>
           )}
@@ -124,19 +163,19 @@ export function BagView() {
         >
           <div className="flex justify-between text-[15px]">
             <span>Subtotal</span>
-            <span>{formatPrice(subtotal)}</span>
+            <span>{formatPrice(subtotalCents)}</span>
           </div>
           <div className="flex justify-between text-[15px]">
             <span>{delivery ? "Delivery" : "Collection"}</span>
-            <span>{delivery ? formatPrice(fee) : "Complimentary"}</span>
+            <span>{delivery ? formatPrice(feeCents) : "Complimentary"}</span>
           </div>
           <div className="flex items-baseline justify-between border-t border-ink/25 pt-2.5">
             <span className="text-xs font-medium uppercase tracking-[0.2em]">Total</span>
-            <span className="font-serif text-[38px] leading-none">{formatPrice(total)}</span>
+            <span className="font-serif text-[38px] leading-none">{formatPrice(totalCents)}</span>
           </div>
           <button
             type="button"
-            disabled={items.length === 0}
+            disabled={!canCheckout}
             className="mt-1.5 flex h-[58px] cursor-pointer items-center justify-center gap-3 rounded-full bg-ink text-[13px] font-medium uppercase tracking-[0.18em] text-ground transition-colors hover:bg-rose disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-ink"
           >
             Checkout

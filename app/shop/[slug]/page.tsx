@@ -6,34 +6,38 @@ import { ProductCard } from "@/components/ProductCard";
 import { ProductGallery } from "@/components/ProductGallery";
 import { ProductPurchase } from "@/components/ProductPurchase";
 import { TextLink } from "@/components/TextLink";
-import { categoryLabels, getProduct, products } from "@/lib/products";
+import { getArtwork } from "@/lib/artwork";
+import { relatedProducts, tintColor } from "@/lib/catalogue";
+import { getCatalogue, getProduct, getVisibleSlugs } from "@/lib/catalogue-data";
 
 // Product pages are fully static. An unknown slug then waits for its render
 // instead of streaming the App Shell, so notFound() returns a real 404.
 export const ensureStatic = "navigation";
 
-export function generateStaticParams() {
-  return products.map((product) => ({ slug: product.slug }));
+export async function generateStaticParams() {
+  const slugs = await getVisibleSlugs();
+  // `ensureStatic` needs at least one param set, even when every Product is Hidden.
+  return (slugs.length > 0 ? slugs : ["not-found"]).map((slug) => ({ slug }));
 }
 
-export async function generateMetadata({ params }: PageProps<"/cakes/[slug]">): Promise<Metadata> {
-  const product = getProduct((await params).slug);
+export async function generateMetadata({ params }: PageProps<"/shop/[slug]">): Promise<Metadata> {
+  const product = await getProduct((await params).slug);
   if (!product) return {};
   return { title: product.name, description: product.description };
 }
 
-export default async function ProductPage({ params }: PageProps<"/cakes/[slug]">) {
-  const product = getProduct((await params).slug);
+export default async function ProductPage({ params }: PageProps<"/shop/[slug]">) {
+  const product = await getProduct((await params).slug);
   if (!product) notFound();
 
   const words = product.name.split(" ");
   const lastWord = words.pop();
-  const others = products.filter((p) => p.slug !== product.slug);
+  const others = relatedProducts((await getCatalogue()).products, product.slug);
 
   return (
     <>
       <div className="shell flex flex-wrap items-start gap-10 pt-6 pb-[72px] md:gap-[72px] md:pt-8 md:pb-[120px]">
-        <ProductGallery slug={product.slug} />
+        <ProductGallery product={{ tint: tintColor(product.tint), artwork: getArtwork(product.slug) }} />
 
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-8 md:pt-4">
           <nav
@@ -45,13 +49,20 @@ export default async function ProductPage({ params }: PageProps<"/cakes/[slug]">
             </Link>
             <span aria-hidden="true">/</span>
             <Link href="/#shop" className="transition-colors hover:text-rose">
-              {categoryLabels[product.category]}
+              {product.category.name}
             </Link>
           </nav>
 
           <ProductPurchase
             key={product.slug}
-            slug={product.slug}
+            product={{
+              slug: product.slug,
+              name: product.name,
+              soldOut: product.status === "sold-out",
+              allowsMessage: product.allowsMessage,
+              sizes: product.sizes,
+              choiceGroups: product.choiceGroups,
+            }}
             heading={
               <h1 className="font-serif text-[clamp(52px,5.4vw,80px)] leading-[0.92] font-normal tracking-[-0.025em]">
                 {words.join(" ")} <em className="text-rose">{lastWord}</em>
@@ -67,7 +78,7 @@ export default async function ProductPage({ params }: PageProps<"/cakes/[slug]">
               {
                 title: "Ingredients & allergens",
                 open: true,
-                body: "[List ingredients and allergens here.]",
+                body: product.ingredients.trim() || "[List ingredients and allergens here.]",
               },
               {
                 title: "Storage & serving",

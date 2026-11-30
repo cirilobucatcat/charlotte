@@ -18,6 +18,10 @@ jobs:
     timeout-minutes: 20
     env:
       NEXT_TELEMETRY_DISABLED: "1"
+      # The local Supabase stack started below. The build prerenders pages from it.
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      # Lets the browser tests refresh the storefront's cache after changing data.
+      REVALIDATE_TOKEN: ci-revalidate-token
     steps:
       - uses: actions/checkout@v7
 
@@ -28,6 +32,15 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      # Applies supabase/migrations: the schema and the starting data (ADR-0003).
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase
+        run: supabase start
 
       - name: Lint
         run: npm run lint
@@ -47,6 +60,10 @@ jobs:
       # Playwright starts the production server built above (`next start`).
       - name: Browser tests
         run: npm run test:e2e
+
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
 
       - name: Upload Playwright report
         if: failure()

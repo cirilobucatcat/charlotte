@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 type Variant = "primary" | "outline" | "pink";
 
 const base =
-  "inline-flex items-center justify-center gap-3 rounded-full border font-medium uppercase whitespace-nowrap transition-colors duration-250 cursor-pointer";
+  "inline-flex items-center justify-center gap-3 rounded-full border font-medium uppercase whitespace-nowrap transition-colors duration-250 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
 
 const variants: Record<Variant, string> = {
   // Ink pill: 48px on mobile, 56px from md up. Hover turns it rose.
@@ -13,7 +13,7 @@ const variants: Record<Variant, string> = {
     "h-12 border-ink bg-ink px-[26px] text-xs tracking-[0.18em] text-ground hover:border-rose hover:bg-rose md:h-14 md:px-[34px] md:text-[13px] md:tracking-[0.16em]",
   // Hairline ink outline that fills on hover.
   outline:
-    "h-12 border-ink bg-transparent px-6 text-xs tracking-[0.18em] text-ink hover:bg-ink hover:text-ground",
+    "h-12 border-ink bg-transparent px-6 text-xs tracking-[0.18em] text-ink enabled:hover:bg-ink enabled:hover:text-ground",
   // Pink pill for dark sections.
   pink: "h-14 border-pink bg-pink px-[34px] text-[13px] tracking-[0.16em] text-ink hover:border-on-dark hover:bg-on-dark",
 };

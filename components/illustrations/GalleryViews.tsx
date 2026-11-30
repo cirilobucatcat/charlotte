@@ -1,4 +1,4 @@
-import type { HeroColors } from "@/lib/products";
+import type { HeroColors } from "@/lib/artwork";
 
 /*
  * Extra product-page views, ported from the gallery thumbnails in the

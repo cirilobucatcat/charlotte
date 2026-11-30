@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  async redirects() {
+    // Product pages moved from /cakes/[slug] to /shop/[slug] when the catalogue grew beyond cakes.
+    return [{ source: "/cakes/:slug", destination: "/shop/:slug", permanent: true }];
+  },
   turbopack: {
     rules: {
       "*.css": {

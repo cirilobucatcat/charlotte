@@ -1,0 +1,52 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import postgres from "postgres";
+
+/*
+ * Changes data directly in the local Supabase database, the way an Admin's edit
+ * eventually will, then asks the running storefront to refresh its cache. Only
+ * ever point this at the local stack (ADR-0003).
+ */
+export const DATABASE_URL = process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+export const REVALIDATE_TOKEN = process.env.REVALIDATE_TOKEN ?? "e2e-revalidate-token";
+const BASE_URL = `http://localhost:${process.env.PORT || 3000}`;
+
+const migrations = path.join(__dirname, "..", "supabase", "migrations");
+
+let connection: ReturnType<typeof postgres> | undefined;
+const sql = () => (connection ??= postgres(DATABASE_URL, { max: 1, prepare: false }));
+
+/** A quoted SQL literal. Only for values the tests themselves write. */
+const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
+
+/** Drop the storefront's cached catalogue so the next request reads the database again. */
+async function refreshStorefront() {
+  const response = await fetch(`${BASE_URL}/api/revalidate`, {
+    method: "POST",
+    headers: { "x-revalidate-token": REVALIDATE_TOKEN },
+  });
+  if (!response.ok) {
+    throw new Error(
+      `Could not refresh the storefront (${response.status}). Start it with REVALIDATE_TOKEN=${REVALIDATE_TOKEN}.`,
+    );
+  }
+}
+
+/** Empty the catalogue tables and replay the starting data, exactly as `supabase db reset` leaves them. */
+export async function resetDatabase() {
+  const startingData = readdirSync(migrations).find((file) => file.endsWith("_starting_data.sql"));
+  if (!startingData) throw new Error("No *_starting_data.sql migration found.");
+  await sql().unsafe("truncate table options, choice_groups, sizes, products, categories cascade");
+  await sql().unsafe(readFileSync(path.join(migrations, startingData), "utf8"));
+  await refreshStorefront();
+}
+
+export async function setProductStatus(slug: string, status: "available" | "sold-out" | "hidden") {
+  await sql().unsafe(`update products set status = ${literal(status)} where slug = ${literal(slug)}`);
+  await refreshStorefront();
+}
+
+export async function closeDatabase() {
+  await connection?.end();
+  connection = undefined;
+}
