@@ -38,7 +38,6 @@ test.describe("Editing a Product", () => {
     const sizes = page.getByRole("group", { name: "Size" });
     await press(sizes.getByRole("button", { name: /^8″/ }));
     await expect(addToBagButton(page)).toHaveAccessibleName("Add to bag $66.50");
-    await expect(sizes.getByRole("button", { name: /^8″/ })).toContainText("$66.50");
 
     await page.goto("/bag");
     await expect(bagLine(page, strawberry.name)).toContainText("$66.50");

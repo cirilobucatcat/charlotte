@@ -14,7 +14,7 @@ const CHANGES = /(catalogue-changes|inventory|edit-product|new-product|categorie
  *
  * The catalogue lives in the local Supabase database (`npx supabase start`), which the build
  * also needs. Journeys that change data (catalogue-changes, inventory, edit-product, new-product and categories specs) run last, one project at a
- * time, and reset the database around themselves.
+ * time on a single worker, and reset the database around themselves.
  *
  * The web server is the production build. CI builds in an earlier step and only
  * starts it here; locally the config builds first. If a server is already
@@ -46,17 +46,21 @@ export default defineConfig({
       testIgnore: CHANGES,
       use: { ...devices["iPhone 14"] },
     },
-    // Journeys that change catalogue data share one database, so they run last and one project at a time.
+    // Journeys that change catalogue data share one database, so they run last, one project at a time,
+    // and on one worker: `mode: "serial"` only orders tests within a file, so with more workers two
+    // spec files would run at once and reset or change the data under each other.
     {
       name: "changes-desktop-chromium",
       testMatch: CHANGES,
       dependencies: ["desktop-chromium", "phone-webkit"],
+      workers: 1,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
     },
     {
       name: "changes-phone-webkit",
       testMatch: CHANGES,
       dependencies: ["changes-desktop-chromium"],
+      workers: 1,
       use: { ...devices["iPhone 14"] },
     },
   ],
