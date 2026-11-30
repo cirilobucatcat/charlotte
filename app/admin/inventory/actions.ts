@@ -3,10 +3,8 @@
 import { updateTag } from "next/cache";
 import { requireAdmin } from "@/lib/admin";
 import { CATALOGUE_TAG } from "@/lib/catalogue";
-import { db } from "@/lib/db/client";
-import { categories } from "@/lib/db/schema";
 import { isStatus } from "@/lib/inventory";
-import { getEditableProduct, saveProduct, updateProductStatus } from "@/lib/inventory-data";
+import { getCategoryIds, getEditableProduct, saveProduct, updateProductStatus } from "@/lib/inventory-data";
 import { validateProductForm, type FormErrors, type ProductFormValues } from "@/lib/product-form";
 
 /*
@@ -41,8 +39,7 @@ export async function saveProductForm(productId: string, values: ProductFormValu
   await requireAdmin();
 
   try {
-    const categoryRows = await db.select({ id: categories.id }).from(categories);
-    const checked = validateProductForm(values, { categoryIds: categoryRows.map((c) => c.id) });
+    const checked = validateProductForm(values, { categoryIds: await getCategoryIds() });
     if (!checked.ok) return { ok: false, errors: checked.errors };
 
     if (!(await saveProduct(productId, checked.input))) return { ok: false, error: "That Product no longer exists." };

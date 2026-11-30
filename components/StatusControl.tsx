@@ -9,7 +9,7 @@ import { SegmentedControl } from "./SegmentedControl";
 /**
  * A Product's Status as a segmented control. Tapping saves straight away: the control moves at
  * once, and if the server refuses or fails it moves back and says why (the form error state: a
- * `rose` line, announced, linked to the control).
+ * `rose` line under the control, announced).
  */
 export function StatusControl({ productId, productName, status }: { productId: string; productName: string; status: Status }) {
   // What the server last confirmed. It follows the page's data when that changes (after an edit).

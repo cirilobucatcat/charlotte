@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
  */
 
 const labelClass = "text-xs font-medium tracking-[0.2em] uppercase";
-const lineClass = "w-full border-0 border-b bg-transparent p-0 text-[17px] font-light text-ink placeholder:text-muted";
+const lineClass = "w-full border-0 border-b bg-transparent text-[17px] font-light text-ink placeholder:text-muted";
 
 /** The message under a field. Its `id` is what the error summary links to. */
 export function FieldError({ id, children }: { id: string; children?: ReactNode }) {
@@ -46,7 +46,7 @@ export function TextAreaField({
         rows={4}
         aria-invalid={error ? true : undefined}
         aria-describedby={[hint && hintId, error && errorId].filter(Boolean).join(" ") || undefined}
-        className={cn(lineClass, "min-h-24 resize-y py-2.5 leading-[1.7]", error ? "border-rose" : "border-ink")}
+        className={cn(lineClass, "min-h-24 resize-y px-0 py-2.5 leading-[1.7]", error ? "border-rose" : "border-ink")}
         {...props}
       />
       {hint && (
@@ -81,7 +81,7 @@ export function SelectField({
         id={fieldId}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className={cn(lineClass, "h-12 cursor-pointer", error ? "border-rose" : "border-ink")}
+        className={cn(lineClass, "h-12 cursor-pointer p-0", error ? "border-rose" : "border-ink")}
         {...props}
       >
         {children}

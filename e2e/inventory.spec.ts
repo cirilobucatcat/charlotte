@@ -159,4 +159,17 @@ test.describe("Changing a Status", () => {
     expect(await productStatus(midnight.slug)).toBe("available");
     await addAdmin(address);
   });
+
+  test("a Status change with no session at all is refused too", async ({ page }, testInfo) => {
+    await signInForTest(page, testInfo);
+    await page.goto("/admin/inventory");
+    await expect(statusControl(page, midnight.name)).toBeVisible();
+
+    // The session is gone (cleared cookies, another device signing out) while the page stays open.
+    await page.context().clearCookies();
+    await press(statusControl(page, midnight.name).getByRole("button", { name: "Hidden" }));
+
+    await expect(page).toHaveURL(/\/admin\/sign-in$/);
+    expect(await productStatus(midnight.slug)).toBe("available");
+  });
 });

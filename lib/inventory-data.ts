@@ -30,6 +30,11 @@ export async function getInventory(): Promise<InventoryCategory[]> {
   );
 }
 
+/** The IDs of every Category, for checking the Category a Product is saved into. */
+export async function getCategoryIds(): Promise<string[]> {
+  return (await db.select({ id: categories.id }).from(categories)).map((c) => c.id);
+}
+
 /** Sets a Product's Status. Returns false when there is no such Product. */
 export async function updateProductStatus(id: string, status: Status): Promise<boolean> {
   if (!isId(id)) return false;

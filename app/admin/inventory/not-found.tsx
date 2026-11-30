@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Eyebrow } from "@/components/Eyebrow";
+import { TextLink } from "@/components/TextLink";
 import { INVENTORY_PATH } from "@/lib/admin-paths";
 
 /** A Product that does not exist, inside Inventory's own layout (not the storefront's). */
@@ -13,12 +13,9 @@ export default function InventoryNotFound() {
       <p className="max-w-[520px] text-lg leading-[1.7] font-light text-muted">
         There is no Product at this address. It may have been mistyped.
       </p>
-      <Link
-        href={INVENTORY_PATH}
-        className="link-wipe inline-flex h-11 items-center self-start text-[13px] font-medium tracking-[0.16em] uppercase"
-      >
+      <TextLink href={INVENTORY_PATH} className="inline-flex h-11 items-center self-start">
         Back to Inventory
-      </Link>
+      </TextLink>
     </section>
   );
 }

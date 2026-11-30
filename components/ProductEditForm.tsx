@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { saveProductForm } from "@/app/admin/inventory/actions";
 import { INVENTORY_PATH } from "@/lib/admin-paths";
-import { STATUSES, TAGS, TINTS, tintColor, type TagId, type TintKey } from "@/lib/catalogue";
+import { STATUSES, TAGS, TINTS, tintColor, type Status, type TagId, type TintKey } from "@/lib/catalogue";
 import { STATUS_LABELS } from "@/lib/inventory";
 import {
   describeField,
@@ -24,6 +23,7 @@ import { Eyebrow } from "./Eyebrow";
 import { CheckboxField, ChipInput, FieldError, SelectField, SwitchField, TextAreaField } from "./FormFields";
 import { SegmentedControl } from "./SegmentedControl";
 import { TextField } from "./TextField";
+import { TextLink } from "./TextLink";
 
 const TAG_LABELS: Record<TagId, string> = {
   birthdays: "Birthdays",
@@ -46,11 +46,14 @@ const newOption = (isDefault = false): OptionValues => ({ key: newKey(), id: nul
 export function ProductEditForm({
   productId,
   slug,
+  origin,
   initial,
   categories,
 }: {
   productId: string;
   slug: string;
+  /** The site's address as the Admin sees it, to show the Product's full URL. */
+  origin: string;
   initial: ProductFormValues;
   categories: { id: string; name: string; hidden: boolean }[];
 }) {
@@ -207,7 +210,10 @@ export function ProductEditForm({
       </Section>
 
       <Section title="Tags and look">
-        <fieldset className="m-0 flex flex-col gap-3.5 border-0 p-0">
+        <fieldset
+          aria-describedby={error("tags") ? id("tags") : undefined}
+          className="m-0 flex flex-col gap-3.5 border-0 p-0"
+        >
           <legend className="mb-3.5 text-xs font-medium tracking-[0.2em] uppercase">Tags</legend>
           <div className="flex flex-wrap gap-2.5">
             {TAGS.map((tag) => (
@@ -228,7 +234,10 @@ export function ProductEditForm({
           <FieldError id={id("tags")}>{error("tags")}</FieldError>
         </fieldset>
 
-        <fieldset className="m-0 flex flex-col gap-3.5 border-0 p-0">
+        <fieldset
+          aria-describedby={error("tint") ? id("tint") : undefined}
+          className="m-0 flex flex-col gap-3.5 border-0 p-0"
+        >
           <legend className="mb-3.5 text-xs font-medium tracking-[0.2em] uppercase">Tint</legend>
           <div className="flex flex-wrap gap-2.5">
             {(Object.keys(TINTS) as TintKey[]).map((tint) => (
@@ -260,14 +269,16 @@ export function ProductEditForm({
           <SegmentedControl
             label="Status"
             options={STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] }))}
-            value={values.status as (typeof STATUSES)[number]}
+            value={values.status as Status}
             onChange={(status) => set("status", status)}
           />
           <FieldError id={id("status")}>{error("status")}</FieldError>
         </div>
         <div className="flex flex-col gap-2">
           <p className="text-xs font-medium tracking-[0.2em] uppercase">Slug</p>
-          <p className="text-[17px] font-light break-all">/shop/{slug}</p>
+          <p className="text-[17px] font-light break-all">
+            {origin}/shop/{slug}
+          </p>
           <p className="text-[13px] font-light text-muted">
             The address never changes, even when the Product is renamed.
           </p>
@@ -437,12 +448,9 @@ export function ProductEditForm({
           <Button type="submit" disabled={pending}>
             {pending ? "Saving" : "Save changes"}
           </Button>
-          <Link
-            href={INVENTORY_PATH}
-            className="link-wipe inline-flex h-11 items-center text-[13px] font-medium tracking-[0.16em] uppercase"
-          >
+          <TextLink href={INVENTORY_PATH} className="inline-flex h-11 items-center">
             Back to Inventory
-          </Link>
+          </TextLink>
         </div>
         {saved && (
           <p role="status" className="flex items-start gap-3 text-[15px] leading-[1.7] font-light">
