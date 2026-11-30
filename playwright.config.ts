@@ -6,14 +6,14 @@ const baseURL = `http://localhost:${PORT}`;
 const CI = !!process.env.CI;
 
 /** Journeys that change data in the database. */
-const CHANGES = /(catalogue-changes|inventory|edit-product|new-product)\.spec\.ts$/;
+const CHANGES = /(catalogue-changes|inventory|edit-product|new-product|categories)\.spec\.ts$/;
 
 /*
  * Every journey in e2e/ runs in both projects: a desktop viewport and an
  * iPhone (390px wide, below the 768px breakpoint, so the mobile layout).
  *
  * The catalogue lives in the local Supabase database (`npx supabase start`), which the build
- * also needs. Journeys that change data (catalogue-changes, inventory, edit-product and new-product specs) run last, one project at a
+ * also needs. Journeys that change data (catalogue-changes, inventory, edit-product, new-product and categories specs) run last, one project at a
  * time, and reset the database around themselves.
  *
  * The web server is the production build. CI builds in an earlier step and only

@@ -2,7 +2,7 @@
 
 A cake shop storefront: an editorial, warm off-white site with a refined serif, brand-pink fields, and every cake set in an arch.
 
-The catalogue (Products, Categories, Sizes, Choice groups and Options) lives in a Supabase Postgres database, read by server-only code. The bag (cart) is stored in `localStorage`. Terms are defined in [`GLOSSARY.md`](GLOSSARY.md) and decisions in [`docs/adr/`](docs/adr).
+The catalogue (Products, Categories, Sizes, Choice groups and Options) lives in a Supabase Postgres database, read by server-only code. Supabase setup (local stack, hosted projects, every environment variable, troubleshooting) is in [`docs/supabase.md`](docs/supabase.md). The bag (cart) is stored in `localStorage`. Terms are defined in [`GLOSSARY.md`](GLOSSARY.md) and decisions in [`docs/adr/`](docs/adr).
 
 ## Stack
 
@@ -24,7 +24,7 @@ npx supabase status -o env  # copy API_URL and ANON_KEY into .env.local as SUPAB
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). New to the Supabase side? [`docs/supabase.md`](docs/supabase.md) explains each step and what to do when `npm run doctor` reports something missing.
 
 | Command | What it does |
 | --- | --- |
@@ -55,7 +55,7 @@ The browser tests need the local Supabase stack (`npx supabase start`), as ADR-0
 
 The journeys find things by role, label and visible text rather than class names, and they spell out product names and prices instead of importing `lib/products`. That way they check what customers see rather than what the code says.
 
-Journeys that change data (`e2e/catalogue-changes.spec.ts`, plus `e2e/inventory.spec.ts` for the Inventory list and Status, `e2e/edit-product.spec.ts` for editing a Product and `e2e/new-product.spec.ts` for new Products, Duplicate and photos (they upload real files to the local Storage bucket), which sign in for real and change data through Inventory itself) share one database, so they run last, one project at a time. `e2e/db.ts` resets the database to the starting data around them, changes it directly (for example sets a Status), and then refreshes the storefront's cached catalogue through `POST /api/revalidate`. That route answers 404 unless `REVALIDATE_TOKEN` is set.
+Journeys that change data (`e2e/catalogue-changes.spec.ts`, plus `e2e/inventory.spec.ts` for the Inventory list and Status, `e2e/edit-product.spec.ts` for editing a Product and `e2e/new-product.spec.ts` for new Products, Duplicate and photos (they upload real files to the local Storage bucket) and `e2e/categories.spec.ts` for Categories and ordering, which sign in for real and change data through Inventory itself) share one database, so they run last, one project at a time. `e2e/db.ts` resets the database to the starting data around them, changes it directly (for example sets a Status), and then refreshes the storefront's cached catalogue through `POST /api/revalidate`. That route answers 404 unless `REVALIDATE_TOKEN` is set.
 
 The admin journeys (`e2e/admin.spec.ts`) use the real sign-in link: they read it from the local Supabase test mailbox through its HTTP API (`e2e/mailbox.ts`). That needs `SUPABASE_ANON_KEY` where the app runs: in `.env.local` locally (the server reads it), and exported by CI. Each test gets its own approved address, because a sign-in link only works in the browser that asked for it. A successful sign-in saves the session to `e2e/.auth/` (git-ignored) for later Inventory journeys.
 
@@ -70,6 +70,7 @@ The [CI workflow](.github/workflows/ci.yml) runs on every pull request and on pu
 | `/bag` | Bag and order summary |
 | `/admin` | Inventory (private): redirects to `/admin/inventory` |
 | `/admin/inventory` | Inventory: every Product by Category, with Status controls. Needs an approved Admin |
+| `/admin/inventory/categories` | Categories: add, rename, reorder, hide or show, delete when empty |
 | `/admin/inventory/new` | New Product: a name and a Category. It starts Hidden and opens its edit form |
 | `/admin/inventory/[id]` | Edit a Product: text, Badge, Tags, Tint, Message switch, photos, Status, Sizes and Choice groups; Duplicate |
 | `/admin/sign-in` | Email field and "Send sign-in link" |
@@ -88,7 +89,8 @@ components/           Shared UI: Button, Arch, ProductCard, SizePicker, Accordio
 components/illustrations/   Flat SVG cakes
 lib/catalogue-data.ts Server-only cached reads of the catalogue (the storefront)
 lib/inventory-data.ts Server-only, uncached reads and writes for Inventory
-lib/inventory-writes.ts Server-only writes: new and duplicated Products, photo records
+lib/inventory-writes.ts Server-only writes: new and duplicated Products, photo records, Categories and ordering
+lib/categories.ts     Category form validation, the Delete blocker, moving an ID up or down, pure
 lib/photo-storage.ts  Server-only Supabase Storage calls (signed upload address, delete)
 lib/photos.ts         Photo limits, stored paths, alt text, the no-image rule, pure
 lib/slug.ts           Slugs from names, pure
@@ -114,13 +116,13 @@ public/               Static assets
 
 The architecture notes (the catalogue and its cache, the Bag, Admin sign-in, Inventory) live in [`CLAUDE.md`](CLAUDE.md), under Layout and Admin auth, so each fact has one home. What a person needs to know:
 
-- Admins change Products in Inventory (`/admin/inventory`): a Status from the list, everything else on the Product's edit page. Saving refreshes the shop straight away, with no redeploy. Admins can also create a Product (it starts Hidden), duplicate one, and add up to four photos (JPEG, PNG or WebP, 5 MB each); a Product with no photo and no built-in artwork stays Hidden. Categories (adding, renaming, hiding, ordering) still change by editing the database, then waiting for the cache to refresh (up to 5 minutes) or revalidating the `catalogue` tag.
+- Admins change Products in Inventory (`/admin/inventory`): a Status from the list, everything else on the Product's edit page. Saving refreshes the shop straight away, with no redeploy. Admins can also create a Product (it starts Hidden), duplicate one, move Products up and down within their Category, and add up to four photos (JPEG, PNG or WebP, 5 MB each); a Product with no photo and no built-in artwork stays Hidden. On the Categories screen (`/admin/inventory/categories`) they add, rename, reorder, hide and show Categories (hiding one hides its Products on the shop without changing their own Status) and delete a Category once it has no Products, Hidden ones included. The shop's filters and grid follow that order straight away.
 - Admins sign in with an email link; there are no passwords. Locally, sign in as `admin@example.test` and open the email in the test mailbox at [http://127.0.0.1:54324](http://127.0.0.1:54324). The link only works in the browser that asked for it.
 - The Bag lives in the customer's browser (`localStorage`), so the server never sees it.
 
 ## Handover steps for a person
 
-These are not done by the code. Someone with access to the Vercel and Supabase accounts does them once:
+These are not done by the code (the same steps, with more detail, are in [`docs/supabase.md`](docs/supabase.md)). Someone with access to the Vercel and Supabase accounts does them once:
 
 1. **Create the Supabase projects** through the Vercel Marketplace: one for production and one for development.
 2. **Connect the environment variables** in Vercel: Production gets the production project's; Preview and Development get the development project's. `DATABASE_URL` must be Supabase's *pooled* (transaction-mode) connection string; the app turns prepared statements off for it.
@@ -129,8 +131,8 @@ These are not done by the code. Someone with access to the Vercel and Supabase a
 5. **Set the Site URL and redirect URLs in Supabase Auth** (Authentication, URL configuration) for each project: the Site URL is the site's address, and the redirect URLs must allow `<site address>/admin/confirm` (for the development project, also the Vercel preview addresses, for example `https://*-<team>.vercel.app/admin/confirm`).
 6. **Check Storage.** The `product-photos` bucket (public read, JPEG/PNG/WebP, 5 MB) and its Admin-only write policies come with the migrations; confirm the bucket exists in each project's Storage page after `db push`, and that `SUPABASE_URL` is set in every environment that builds the site, because the build uses it to allow the bucket's images.
 7. **Consider custom SMTP for production** (Authentication, SMTP settings). Supabase's built-in email is heavily rate-limited and meant for trying things out, so sign-in emails may be slow or refused.
-7. **Set `SUPABASE_URL` and `SUPABASE_ANON_KEY`** in Vercel for each environment (the Vercel Marketplace integration may already provide them). Use the project URL and the anon (public) key, never the service-role key.
-8. **Keep "Confirm email" on** in each hosted project (Authentication, Providers, Email; it is the default). The gate trusts a verified email, so an address nobody has confirmed must never count as signed in.
+8. **Set `SUPABASE_URL` and `SUPABASE_ANON_KEY`** in Vercel for each environment (the Vercel Marketplace integration may already provide them). Use the project URL and the anon (public) key, never the service-role key.
+9. **Keep "Confirm email" on** in each hosted project (Authentication, Providers, Email; it is the default). The gate trusts a verified email, so an address nobody has confirmed must never count as signed in.
 
 Locally, copy `.env.example` to `.env.local`; it points at the local Supabase stack.
 

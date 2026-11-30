@@ -9,7 +9,7 @@ Anything the shop sells: a cake, a box of petits gâteaux, and later cupcakes or
 _Avoid_: cake (as the general term), item, treat, sweet
 
 **Category**:
-A group of Products shown together, such as Signature cakes or Petits gâteaux. Every Product belongs to exactly one.
+A group of Products shown together, such as Signature cakes or Petits gâteaux. Every Product belongs to exactly one. It has a name and an optional short name for the shop's filter, and Admins set the order Categories (and the Products in each) appear in. It can be hidden, and deleted only when empty.
 _Avoid_: type, range, collection
 
 **Tag**:

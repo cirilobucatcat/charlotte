@@ -44,3 +44,28 @@ export async function saveChanges(page: Page) {
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
 }
+
+/** A Category's row on the Categories screen. */
+export const categoryRow = (page: Page, name: string) =>
+  page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2, name, exact: true }) });
+
+/** The Categories' names on the Categories screen, in order. */
+export const categoryNames = (page: Page) => page.getByRole("listitem").getByRole("heading", { level: 2 });
+
+/** Open the Categories screen from the Inventory list and wait for it to be ready. */
+export async function openCategories(page: Page) {
+  await page.goto("/admin/inventory");
+  await page.getByRole("link", { name: "Categories", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Your Categories" })).toBeVisible();
+  await hydrated(page.getByRole("button", { name: "Add Category" }));
+}
+
+/** Add a Category on the Categories screen and wait until it is listed. */
+export async function addCategory(page: Page, name: string, shortName = "") {
+  const form = page.getByRole("form", { name: "New Category" });
+  await form.getByLabel("Name", { exact: true }).fill(name);
+  await form.getByLabel("Short name").fill(shortName);
+  await form.getByRole("button", { name: "Add Category" }).click();
+  await expect(form.getByRole("status")).toHaveText(`${name} added.`);
+  await expect(categoryRow(page, name)).toBeVisible();
+}

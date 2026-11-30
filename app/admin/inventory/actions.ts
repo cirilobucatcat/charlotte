@@ -1,6 +1,6 @@
 "use server";
 
-import { updateTag } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
 import { INVENTORY_PATH } from "@/lib/admin-paths";
@@ -21,6 +21,7 @@ import {
   deletePhotoRecord,
   duplicateProduct,
   getPhoto,
+  moveProduct,
   reorderPhotos,
   setPhotoAlt,
 } from "@/lib/inventory-writes";
@@ -66,6 +67,21 @@ export async function setProductStatus(productId: string, status: string): Promi
     return { error: "The Status could not be saved. Try again." };
   }
   updateTag(CATALOGUE_TAG);
+  return {};
+}
+
+/** Moves a Product a place up or down within its Category; the shop's grid follows. */
+export async function moveProductAction(productId: string, direction: string): Promise<StatusResult> {
+  await requireAdmin();
+  if (direction !== "up" && direction !== "down") return { error: "Choose up or down." };
+  try {
+    if (!(await moveProduct(productId, direction))) return { error: "That Product no longer exists." };
+  } catch (error) {
+    console.error("Moving a Product failed:", error);
+    return { error: "The Product could not be moved. Try again." };
+  }
+  updateTag(CATALOGUE_TAG);
+  refresh();
   return {};
 }
 

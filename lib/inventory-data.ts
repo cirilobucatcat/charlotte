@@ -55,6 +55,21 @@ export async function getCategoryOptions(): Promise<{ id: string; name: string; 
   return rows.map((c) => ({ id: c.id, name: c.name, hidden: c.hidden }));
 }
 
+export type CategoryRow = { id: string; name: string; shortName: string | null; hidden: boolean; productCount: number };
+
+/** Every Category in order for the Categories screen, with how many Products it holds (Hidden ones included). */
+export async function getCategoryRows(): Promise<CategoryRow[]> {
+  const categoryRows = await db.select().from(categories).orderBy(asc(categories.position));
+  const productRows = await db.select({ categoryId: products.categoryId }).from(products);
+  return categoryRows.map((c) => ({
+    id: c.id,
+    name: c.name,
+    shortName: c.shortName,
+    hidden: c.hidden,
+    productCount: productRows.filter((p) => p.categoryId === c.id).length,
+  }));
+}
+
 /** The IDs of every Category, for checking the Category a Product is saved into. */
 export async function getCategoryIds(): Promise<string[]> {
   return (await db.select({ id: categories.id }).from(categories)).map((c) => c.id);
