@@ -5,11 +5,14 @@ import { cn } from "@/lib/cn";
 /** Hairline pill with equal options; the active one is ink-filled. */
 export function SegmentedControl<T extends string>({
   label,
+  describedBy,
   options,
   value,
   onChange,
 }: {
   label: string;
+  /** The id of a message about the whole control, such as a form error. */
+  describedBy?: string;
   options: { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
@@ -18,6 +21,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={label}
+      aria-describedby={describedBy}
       className="grid auto-cols-fr grid-flow-col gap-1 rounded-full border border-line p-1"
     >
       {options.map((option) => {

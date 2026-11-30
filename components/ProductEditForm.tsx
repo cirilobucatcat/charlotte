@@ -268,6 +268,7 @@ export function ProductEditForm({
         <div className="flex flex-col gap-2.5">
           <SegmentedControl
             label="Status"
+            describedBy={error("status") ? id("status") : undefined}
             options={STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] }))}
             value={values.status as Status}
             onChange={(status) => set("status", status)}
@@ -286,7 +287,7 @@ export function ProductEditForm({
       </Section>
 
       <Section title="Sizes" description="The first Size is the one customers see selected.">
-        <div className="flex flex-col gap-5">
+        <div aria-describedby={error("sizes") ? id("sizes") : undefined} className="flex flex-col gap-5">
           {values.sizes.map((size, i) => (
             <fieldset key={size.key} className="m-0 flex flex-col gap-6 border border-line p-5">
               <legend className="px-2 text-xs font-medium tracking-[0.2em] uppercase">Size {i + 1}</legend>
@@ -355,7 +356,7 @@ export function ProductEditForm({
         title="Choice groups"
         description="Each group is a pick-one choice for the customer, such as a Sponge. It never changes the price."
       >
-        <div className="flex flex-col gap-5">
+        <div aria-describedby={error("groups") ? id("groups") : undefined} className="flex flex-col gap-5">
           {values.groups.map((group, g) => (
             <fieldset key={group.key} className="m-0 flex flex-col gap-6 border border-line p-5">
               <legend className="px-2 text-xs font-medium tracking-[0.2em] uppercase">Choice group {g + 1}</legend>
