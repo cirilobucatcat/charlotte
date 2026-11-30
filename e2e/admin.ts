@@ -25,7 +25,8 @@ export async function requestSignInLink(page: Page, address: string) {
   await page.goto("/admin/sign-in");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
   const send = page.getByRole("button", { name: "Send sign-in link" });
-  // Wait only: a click here would submit the empty form, and its answer resets the field.
+  // Wait for hydration without clicking: an empty submit still in flight would reset the form,
+  // wiping the address typed below, when its answer arrives.
   await hydrated(send);
   await page.getByLabel("Email address").fill(address);
   await send.click();

@@ -162,6 +162,11 @@ test.describe("Changing a Status", () => {
 
   test("a Status change with no session at all is refused too", async ({ page }, testInfo) => {
     await signInForTest(page, testInfo);
+    // No link prefetches here: the proxy renews the session cookies on every response, so one
+    // answering after they are cleared would put the session straight back.
+    await page.route("**/*", (route) =>
+      route.request().headers()["next-router-prefetch"] ? route.abort() : route.fallback(),
+    );
     await page.goto("/admin/inventory");
     await expect(statusControl(page, midnight.name)).toBeVisible();
 

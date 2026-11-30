@@ -1,5 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { normaliseEmail } from "./admin-email";
@@ -18,8 +19,10 @@ export async function isApprovedAdmin(email: string): Promise<boolean> {
  * The signed-in Admin, or null. This is the real gate: a session alone is not enough, the
  * session's verified email must also be in `admins`, so a session obtained by calling Supabase
  * directly gives no access. `getUser()` asks the auth server rather than trusting the cookie.
+ * `io()` comes first because Supabase reads `Date.now()` while loading the session.
  */
 export const getAdmin = cache(async (): Promise<{ email: string } | null> => {
+  await io();
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   const user = data.user;
