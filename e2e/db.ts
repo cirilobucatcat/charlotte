@@ -14,7 +14,14 @@ const BASE_URL = `http://localhost:${process.env.PORT || 3000}`;
 const migrations = path.join(__dirname, "..", "supabase", "migrations");
 
 let connection: ReturnType<typeof postgres> | undefined;
-const sql = () => (connection ??= postgres(DATABASE_URL, { max: 1, prepare: false }));
+const sql = () => {
+  // resetDatabase() truncates tables, so refuse anything but the local stack.
+  const { hostname } = new URL(DATABASE_URL);
+  if (!["127.0.0.1", "localhost", "::1", "[::1]"].includes(hostname)) {
+    throw new Error(`Refusing to change data in ${hostname}: the browser tests only run against the local Supabase stack.`);
+  }
+  return (connection ??= postgres(DATABASE_URL, { max: 1, prepare: false }));
+};
 
 /** A quoted SQL literal. Only for values the tests themselves write. */
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;

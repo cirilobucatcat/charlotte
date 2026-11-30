@@ -38,6 +38,11 @@ async function loadCatalogue(): Promise<Catalogue> {
   for (const category of summaries) {
     for (const row of productRows.filter((p) => p.categoryId === category.id)) {
       if (row.status === "hidden") continue;
+      const rowSizes = sizeRows.filter((s) => s.productId === row.id);
+      const rowGroups = groupRows.filter((g) => g.productId === row.id);
+      const hasEmptyGroup = rowGroups.some((g) => !optionRows.some((o) => o.choiceGroupId === g.id));
+      // Nothing to buy without a Size, and a Choice group without Options cannot be picked from.
+      if (rowSizes.length === 0 || hasEmptyGroup) continue;
       items.push({
         slug: row.slug,
         name: row.name,

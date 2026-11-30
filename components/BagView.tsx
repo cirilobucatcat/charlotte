@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import type { Artwork } from "@/lib/artwork";
 import { resolveBag, type BagCatalogue, type Fulfilment, type ResolvedLine } from "@/lib/bag";
+import { tintColor } from "@/lib/catalogue";
 import { useCart } from "@/lib/cart";
 import { formatDate, formatPrice, pluralize } from "@/lib/format";
 import { ArrowLeftIcon, ArrowRightIcon, CalendarIcon, ChevronRightIcon } from "./icons";
@@ -20,7 +21,7 @@ const modes: { value: Fulfilment; label: string }[] = [
 export type BagAppearance = Record<string, { tint: string; thumb: Artwork["thumb"] }>;
 
 /** Used behind the mini arch of a line whose Product is no longer shown. */
-const NO_TINT = "#FBE6F2";
+const NO_TINT = tintColor("strawberry");
 
 function describe(parts: (string | false | undefined)[]) {
   return parts.filter(Boolean).join(" · ");

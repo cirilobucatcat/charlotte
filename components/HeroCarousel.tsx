@@ -32,7 +32,9 @@ const EMPTY_PANEL = "#ED96D7";
  */
 export function HeroCarousel({ intro, slides }: { intro: ReactNode; slides: HeroSlide[] }) {
   const [index, setIndex] = useState(0);
-  const slide = slides.length > 0 ? slides[index % slides.length] : null;
+  // Slides can shrink between renders (a Product gets Hidden), so keep the index in range.
+  const current = slides.length > 0 ? index % slides.length : 0;
+  const slide = slides[current] ?? null;
   const step = (delta: number) => setIndex((i) => (i + delta + slides.length) % slides.length);
   const total = String(slides.length).padStart(2, "0");
 
@@ -49,7 +51,7 @@ export function HeroCarousel({ intro, slides }: { intro: ReactNode; slides: Hero
         {slide && (
           <div className="hidden flex-wrap items-end justify-between gap-6 border-t border-line pt-6 md:flex">
             <div aria-live="polite" aria-atomic="true" className="flex items-baseline gap-[18px]">
-              <span className="font-serif text-5xl leading-none">{String((index % slides.length) + 1).padStart(2, "0")}</span>
+              <span className="font-serif text-5xl leading-none">{String(current + 1).padStart(2, "0")}</span>
               <span className="text-sm text-muted">/ {total}</span>
               <span className="ml-3 flex flex-col gap-0.5">
                 <span className="font-serif text-[22px]">{slide.name}</span>
