@@ -42,6 +42,15 @@ jobs:
       - name: Start local Supabase
         run: supabase start
 
+      # Admin sign-in talks to the local Auth service, and the browser tests read the emailed link from
+      # its test mailbox. Hand the API URL and public key to every later step.
+      - name: Point the app at local Supabase Auth
+        run: |
+          supabase status -o env \
+            | grep -E '^(API_URL|ANON_KEY)=' \
+            | sed -e 's/^API_URL=/SUPABASE_URL=/' -e 's/^ANON_KEY=/SUPABASE_ANON_KEY=/' -e 's/"//g' \
+            >> "$GITHUB_ENV"
+
       - name: Lint
         run: npm run lint
 

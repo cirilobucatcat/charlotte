@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { DATABASE_URL, REVALIDATE_TOKEN } from "./e2e/db";
+import { DATABASE_URL, REVALIDATE_TOKEN, SUPABASE_URL } from "./e2e/db";
 
 const PORT = Number(process.env.PORT) || 3000;
 const baseURL = `http://localhost:${PORT}`;
@@ -65,7 +65,14 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: !CI,
     timeout: 300_000,
-    // The storefront reads the local Supabase database, and lets the tests refresh its cache.
-    env: { DATABASE_URL, REVALIDATE_TOKEN },
+    // The storefront reads the local Supabase database, lets the tests refresh its cache, and sends
+    // sign-in links through the local Supabase Auth. The anon key comes from `supabase status`: CI
+    // exports it, and locally the server reads it from .env.local.
+    env: {
+      DATABASE_URL,
+      REVALIDATE_TOKEN,
+      SUPABASE_URL,
+      ...(process.env.SUPABASE_ANON_KEY ? { SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY } : {}),
+    },
   },
 });

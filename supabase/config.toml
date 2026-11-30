@@ -12,5 +12,21 @@ major_version = 17
 enabled = true
 
 [db.seed]
-# The starting data is a migration (supabase/migrations/*_starting_data.sql), so there is no seed file.
-enabled = false
+# Local-only data: supabase/seed.sql adds the test Admin. The starting catalogue is a migration
+# (supabase/migrations/*_starting_data.sql), so it reaches hosted projects with `supabase db push`.
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[auth]
+# The storefront. Sign-in links return to /admin/confirm on this origin or any local port, so the
+# browser tests can run the app on another one (PORT=3100).
+site_url = "http://localhost:3000"
+additional_redirect_urls = [
+  "http://localhost:*/admin/confirm",
+  "http://127.0.0.1:*/admin/confirm",
+]
+
+[auth.email]
+# Sign-in emails are caught by the local test mailbox (http://127.0.0.1:54324), not sent.
+enable_signup = true
+enable_confirmations = false

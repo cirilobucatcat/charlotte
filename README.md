@@ -20,6 +20,7 @@ You need Node 24 and [Docker](https://www.docker.com/products/docker-desktop/) (
 npm install
 npx supabase start          # local Postgres with the schema and starting data
 cp .env.example .env.local  # points the app at it
+npx supabase status -o env  # copy API_URL and ANON_KEY into .env.local as SUPABASE_URL and SUPABASE_ANON_KEY
 npm run dev
 ```
 
@@ -55,6 +56,8 @@ The journeys find things by role, label and visible text rather than class names
 
 Journeys that change data (`e2e/catalogue-changes.spec.ts`: a Hidden Product, a Sold out Product) share one database, so they run last, one project at a time. `e2e/db.ts` resets the database to the starting data around them, changes it directly (for example sets a Status), and then refreshes the storefront's cached catalogue through `POST /api/revalidate`. That route answers 404 unless `REVALIDATE_TOKEN` is set.
 
+The admin journeys (`e2e/admin.spec.ts`) use the real sign-in link: they read it from the local Supabase test mailbox through its HTTP API (`e2e/mailbox.ts`). That needs `SUPABASE_ANON_KEY` where the app runs: in `.env.local` locally (the server reads it), and exported by CI. Each test gets its own approved address, because a sign-in link only works in the browser that asked for it. A successful sign-in saves the session to `e2e/.auth/` (git-ignored) for later Inventory journeys.
+
 The [CI workflow](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`: install, start the local Supabase stack, lint, typecheck, build, unit tests, then the browser journeys. If the journeys fail, the Playwright report is attached to the run as an artifact.
 
 ## Routes
@@ -64,13 +67,19 @@ The [CI workflow](.github/workflows/ci.yml) runs on every pull request and on pu
 | `/` | Home: hero, collection, marquee, occasions, atelier |
 | `/shop/[slug]` | Product page (`/cakes/[slug]` redirects here permanently) |
 | `/bag` | Bag and order summary |
+| `/admin` | Inventory (private): redirects to `/admin/inventory` |
+| `/admin/inventory` | Inventory; a placeholder until the list arrives. Needs an approved Admin |
+| `/admin/sign-in` | Email field and "Send sign-in link" |
+| `/admin/confirm` | Where the emailed link lands; trades it for a session |
 
 Unknown slugs, Hidden Products and Products in a hidden Category return a 404 via `notFound()`.
 
 ## Project structure
 
 ```
-app/                  Routes, layout, and globals.css (design tokens)
+app/                  Root layout and globals.css (design tokens)
+app/(shop)/           Storefront routes and their layout (header, footer, tab bar, Bag provider)
+app/admin/            Inventory: its own layout, sign-in, confirm route, server actions
 app/api/revalidate/   Cache refresh for the browser tests
 components/           Shared UI: Button, Arch, ProductCard, SizePicker, Accordion, ...
 components/illustrations/   Flat SVG cakes
@@ -80,6 +89,9 @@ lib/artwork.ts        Illustrations, hero palettes and slides, keyed by slug
 lib/bag.ts            Bag lines: merging, matching against the catalogue, totals
 lib/cart.tsx          CartProvider and useCart()
 lib/db/               Drizzle schema and the server-only database client
+lib/admin.ts          The Admin gate: requireAdmin() checks the session's email against `admins`
+lib/supabase/         Supabase Auth client and cookie settings (server only)
+proxy.ts              Refreshes the Admin session on /admin
 lib/*.test.ts         Vitest unit tests
 supabase/             Local stack config and migrations (schema and starting data)
 e2e/                  Playwright browser journeys
@@ -108,6 +120,10 @@ Products, Categories, Sizes, Choice groups and Options live in Postgres. The tab
 - A line is **unavailable** when its Product is missing, Hidden or Sold out (or in a hidden Category), or when its Size or an Option no longer exists. The Bag page keeps it, says "No longer available", leaves it out of the total and offers only "Remove".
 - The Bag page passes the visible catalogue to `BagView` from the server, because the server cannot see what the browser's bag holds.
 
+### Admin sign-in
+
+Admins sign in to `/admin` with an email link; there are no passwords and no public sign-up. Only addresses in the `admins` table are emailed, and every admin request checks that the session's email is still in it, so a session obtained by calling Supabase directly opens nothing. Sessions last 30 days from the last visit. The sign-in form answers every valid address with the same message, so it cannot be used to find out who the Admins are. Locally, `supabase/seed.sql` adds the test Admin `admin@example.test`; open the sign-in email in the local test mailbox at [http://127.0.0.1:54324](http://127.0.0.1:54324). The link only works in the browser that asked for it.
+
 ## Handover steps for a person
 
 These are not done by the code. Someone with access to the Vercel and Supabase accounts does them once:
@@ -115,6 +131,11 @@ These are not done by the code. Someone with access to the Vercel and Supabase a
 1. **Create the Supabase projects** through the Vercel Marketplace: one for production and one for development.
 2. **Connect the environment variables** in Vercel: Production gets the production project's; Preview and Development get the development project's. `DATABASE_URL` must be Supabase's *pooled* (transaction-mode) connection string; the app turns prepared statements off for it.
 3. **Apply the migrations and starting data** to both projects, for example with `npx supabase link --project-ref <ref>` and `npx supabase db push` (once per project). The starting data is part of the migrations. Check the Supabase docs for the current commands.
+4. **Add Admin addresses** to the `admins` table in each Supabase project's dashboard (Table editor: one row per address, lower-case). Nobody can sign in to Inventory until there is a row. The seeded `admin@example.test` exists locally only.
+5. **Set the Site URL and redirect URLs in Supabase Auth** (Authentication, URL configuration) for each project: the Site URL is the site's address, and the redirect URLs must allow `<site address>/admin/confirm` (for the development project, also the Vercel preview addresses, for example `https://*-<team>.vercel.app/admin/confirm`).
+6. **Consider custom SMTP for production** (Authentication, SMTP settings). Supabase's built-in email is heavily rate-limited and meant for trying things out, so sign-in emails may be slow or refused.
+7. **Set `SUPABASE_URL` and `SUPABASE_ANON_KEY`** in Vercel for each environment (the Vercel Marketplace integration may already provide them). Use the project URL and the anon (public) key, never the service-role key.
+8. **Keep "Confirm email" on** in each hosted project (Authentication, Providers, Email; it is the default). The gate trusts a verified email, so an address nobody has confirmed must never count as signed in.
 
 Locally, copy `.env.example` to `.env.local`; it points at the local Supabase stack.
 

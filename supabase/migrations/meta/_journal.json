@@ -15,6 +15,13 @@
       "when": 1795997410038,
       "tag": "20261130001010_starting_data",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796005271605,
+      "tag": "20261130022111_admins",
+      "breakpoints": true
     }
   ]
 }
