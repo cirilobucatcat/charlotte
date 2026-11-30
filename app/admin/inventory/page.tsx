@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { moveProductAction } from "@/app/admin/inventory/actions";
 import { ButtonLink } from "@/components/Button";
 import { Eyebrow } from "@/components/Eyebrow";
+import { PlaceholderBar } from "@/components/Loading";
 import { MoveButtons } from "@/components/MoveButtons";
 import { ProductThumb } from "@/components/ProductThumb";
 import { StatusControl } from "@/components/StatusControl";
@@ -11,10 +13,7 @@ import { formatPrice } from "@/lib/format";
 import type { InventoryProduct } from "@/lib/inventory";
 import { getInventory } from "@/lib/inventory-data";
 
-export default async function InventoryPage() {
-  await requireAdmin();
-  const categories = await getInventory();
-
+export default function InventoryPage() {
   return (
     <div className="flex flex-col gap-12 md:gap-[72px]">
       <section className="flex flex-col gap-5">
@@ -33,6 +32,20 @@ export default async function InventoryPage() {
         </div>
       </section>
 
+      <Suspense fallback={<InventoryListLoading />}>
+        <InventoryList />
+      </Suspense>
+    </div>
+  );
+}
+
+/** Every Category and its Products. The gate is here, not in the page, so the heading above stays in the static shell. */
+async function InventoryList() {
+  await requireAdmin();
+  const categories = await getInventory();
+
+  return (
+    <>
       {categories.length === 0 && <p className="text-[15px] font-light text-muted">There are no Categories yet.</p>}
 
       {categories.map((category) => (
@@ -64,6 +77,38 @@ export default async function InventoryPage() {
           )}
         </section>
       ))}
+    </>
+  );
+}
+
+/** Stands in for the list while it loads: a Category heading and three Product rows, each the height of a real one. */
+function InventoryListLoading() {
+  return (
+    <div role="status" className="flex flex-col">
+      <span className="sr-only">Loading</span>
+      <PlaceholderBar className="mb-5 h-7 w-48" />
+      <div className="flex flex-col border-b border-line">
+        {[0, 1, 2].map((row) => (
+          <div
+            key={row}
+            className="flex flex-col gap-4 border-t border-line py-5 md:flex-row md:items-center md:justify-between md:gap-8"
+          >
+            <div className="flex items-center gap-4">
+              <span aria-hidden="true" className="h-20 w-16 flex-none rounded-arch bg-line" />
+              <div className="flex flex-col gap-3">
+                <PlaceholderBar className="h-5 w-48" />
+                <PlaceholderBar className="h-3 w-24" />
+              </div>
+            </div>
+            <div className="flex flex-col gap-3 md:w-[360px] md:flex-none">
+              <div className="flex h-11 items-center">
+                <PlaceholderBar className="h-3 w-28" />
+              </div>
+              <span aria-hidden="true" className="block h-[54px] rounded-full border border-line" />
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
