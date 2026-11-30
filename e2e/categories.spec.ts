@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { closeDatabase, resetDatabase, setProductStatus } from "./db";
 import { bagLine, filterTabs, gridNames, headerBag, lemon, midnight, petits, press, quickAdd, strawberry } from "./helpers";
 import {
@@ -26,10 +26,10 @@ test.afterAll(async () => {
 });
 
 /** Wait for the storefront page's link prefetches, so none is still rebuilding a page when its data changes. */
-const settle = (page: import("@playwright/test").Page) => page.waitForLoadState("networkidle");
+const settle = (page: Page) => page.waitForLoadState("networkidle");
 
 /** The shop's filters as the current layout shows them. */
-const filterLabels = (page: import("@playwright/test").Page) => filterTabs(page).getByRole("button");
+const filterLabels = (page: Page) => filterTabs(page).getByRole("button");
 
 test.describe("A new Category", () => {
   test("gets a filter after the existing Categories and before the Tag filters, and shows its Product", async ({ page, isMobile }, testInfo) => {
@@ -166,6 +166,8 @@ test.describe("Hiding a Category", () => {
     const back = await page.goto(`/shop/${midnight.slug}`);
     expect(back?.status()).toBe(200);
     await page.goto("/bag");
+    // Wait for the Bag to hydrate and show the line before checking it is usable again.
+    await expect(bagLine(page, midnight.name)).toBeVisible();
     await expect(bagLine(page, midnight.name)).not.toContainText("No longer available");
   });
 });

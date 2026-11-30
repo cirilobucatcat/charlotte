@@ -9,6 +9,9 @@ import { moveItem } from "./product-form";
 export const MAX_CATEGORY_NAME = 80;
 export const MAX_CATEGORY_SHORT_NAME = 30;
 
+/** One Category as the Categories screen lists it, with how many Products it holds (Hidden ones included). */
+export type CategoryListItem = { id: string; name: string; shortName: string | null; hidden: boolean; productCount: number };
+
 /** What the form holds: both names as typed. */
 export type CategoryFormValues = { name: string; shortName: string };
 

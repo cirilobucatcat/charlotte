@@ -4,6 +4,7 @@ import type { Status } from "./catalogue";
 import { db } from "./db/client";
 import { hasArtwork } from "./artwork";
 import { categories, choiceGroups, options, productPhotos, products, sizes } from "./db/schema";
+import type { CategoryListItem } from "./categories";
 import { groupInventory, type InventoryCategory } from "./inventory";
 import { canLeaveHidden, photoUrl, type PhotoView } from "./photos";
 import { priceInputValue, type ProductFormValues, type ProductInput } from "./product-form";
@@ -55,10 +56,8 @@ export async function getCategoryOptions(): Promise<{ id: string; name: string; 
   return rows.map((c) => ({ id: c.id, name: c.name, hidden: c.hidden }));
 }
 
-export type CategoryRow = { id: string; name: string; shortName: string | null; hidden: boolean; productCount: number };
-
 /** Every Category in order for the Categories screen, with how many Products it holds (Hidden ones included). */
-export async function getCategoryRows(): Promise<CategoryRow[]> {
+export async function getCategoryRows(): Promise<CategoryListItem[]> {
   const categoryRows = await db.select().from(categories).orderBy(asc(categories.position));
   const productRows = await db.select({ categoryId: products.categoryId }).from(products);
   return categoryRows.map((c) => ({

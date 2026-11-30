@@ -33,10 +33,7 @@ export default async function CategoriesPage() {
         <NewCategoryForm />
       </section>
 
-      <section aria-labelledby="all-categories" className="flex flex-col gap-2">
-        <h2 id="all-categories" className="sr-only">
-          All Categories
-        </h2>
+      <section aria-label="All Categories" className="flex flex-col gap-2">
         {categories.length === 0 ? (
           <p className="text-[15px] font-light text-muted">There are no Categories yet.</p>
         ) : (

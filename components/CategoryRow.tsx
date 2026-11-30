@@ -8,19 +8,17 @@ import {
   setCategoryHiddenAction,
   type CategoryFormState,
 } from "@/app/admin/inventory/categories/actions";
-import { deleteBlocker } from "@/lib/categories";
+import { deleteBlocker, type CategoryListItem } from "@/lib/categories";
 import { Button } from "./Button";
 import { CategoryFields } from "./CategoryFields";
 import { MoveButtons, rowButtonClass } from "./MoveButtons";
-
-type Category = { id: string; name: string; shortName: string | null; hidden: boolean; productCount: number };
 
 /**
  * One Category on the Categories screen: its names and Product count, and what an Admin can do to
  * it: move it up or down, rename it, hide or show it, delete it. Each change is saved straight
  * away. Delete is disabled, with the reason and the count, until no Product belongs to the Category.
  */
-export function CategoryRow({ category, isFirst, isLast }: { category: Category; isFirst: boolean; isLast: boolean }) {
+export function CategoryRow({ category, isFirst, isLast }: { category: CategoryListItem; isFirst: boolean; isLast: boolean }) {
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<string>();
@@ -163,7 +161,7 @@ function RenameForm({
   onDone,
   onCancel,
 }: {
-  category: Category;
+  category: CategoryListItem;
   onDone: (message: string) => void;
   onCancel: () => void;
 }) {

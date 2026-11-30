@@ -50,7 +50,7 @@ export const categoryRow = (page: Page, name: string) =>
   page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2, name, exact: true }) });
 
 /** The Categories' names on the Categories screen, in order. */
-export const categoryNames = (page: Page) => page.getByRole("listitem").getByRole("heading", { level: 2 });
+export const categoryNames = (page: Page) => page.getByRole("region", { name: "All Categories" }).getByRole("heading", { level: 2 });
 
 /** Open the Categories screen from the Inventory list and wait for it to be ready. */
 export async function openCategories(page: Page) {
