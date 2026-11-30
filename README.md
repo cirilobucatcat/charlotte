@@ -35,6 +35,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | `npm run typecheck` | `next typegen && tsc --noEmit`: typecheck outside a build |
 | `npm test` | Vitest unit tests |
 | `npm run test:e2e` | Playwright browser journeys (see [Testing](#testing)) |
+| `npm run doctor` | Which checks can run on this machine: Docker, the local Supabase stack, its mailbox, env vars |
 | `npm run db:generate` | Write a migration into `supabase/migrations` after editing `lib/db/schema.ts` |
 
 `npm run build`, `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:e2e` should all pass with zero errors. The build and the browser tests read the database, so start Supabase first.
@@ -54,7 +55,7 @@ The browser tests need the local Supabase stack (`npx supabase start`), as ADR-0
 
 The journeys find things by role, label and visible text rather than class names, and they spell out product names and prices instead of importing `lib/products`. That way they check what customers see rather than what the code says.
 
-Journeys that change data (`e2e/catalogue-changes.spec.ts`: a Hidden Product, a Sold out Product) share one database, so they run last, one project at a time. `e2e/db.ts` resets the database to the starting data around them, changes it directly (for example sets a Status), and then refreshes the storefront's cached catalogue through `POST /api/revalidate`. That route answers 404 unless `REVALIDATE_TOKEN` is set.
+Journeys that change data (`e2e/catalogue-changes.spec.ts`, plus `e2e/inventory.spec.ts` for the Inventory list and Status and `e2e/edit-product.spec.ts` for editing a Product, which sign in for real and change data through Inventory itself) share one database, so they run last, one project at a time. `e2e/db.ts` resets the database to the starting data around them, changes it directly (for example sets a Status), and then refreshes the storefront's cached catalogue through `POST /api/revalidate`. That route answers 404 unless `REVALIDATE_TOKEN` is set.
 
 The admin journeys (`e2e/admin.spec.ts`) use the real sign-in link: they read it from the local Supabase test mailbox through its HTTP API (`e2e/mailbox.ts`). That needs `SUPABASE_ANON_KEY` where the app runs: in `.env.local` locally (the server reads it), and exported by CI. Each test gets its own approved address, because a sign-in link only works in the browser that asked for it. A successful sign-in saves the session to `e2e/.auth/` (git-ignored) for later Inventory journeys.
 
@@ -68,7 +69,8 @@ The [CI workflow](.github/workflows/ci.yml) runs on every pull request and on pu
 | `/shop/[slug]` | Product page (`/cakes/[slug]` redirects here permanently) |
 | `/bag` | Bag and order summary |
 | `/admin` | Inventory (private): redirects to `/admin/inventory` |
-| `/admin/inventory` | Inventory; a placeholder until the list arrives. Needs an approved Admin |
+| `/admin/inventory` | Inventory: every Product by Category, with Status controls. Needs an approved Admin |
+| `/admin/inventory/[id]` | Edit a Product: text, Badge, Tags, Tint, Message switch, Status, Sizes and Choice groups |
 | `/admin/sign-in` | Email field and "Send sign-in link" |
 | `/admin/confirm` | Where the emailed link lands; trades it for a session |
 
@@ -83,7 +85,10 @@ app/admin/            Inventory: its own layout, sign-in, confirm route, server 
 app/api/revalidate/   Cache refresh for the browser tests
 components/           Shared UI: Button, Arch, ProductCard, SizePicker, Accordion, ...
 components/illustrations/   Flat SVG cakes
-lib/catalogue-data.ts Server-only cached reads of the catalogue
+lib/catalogue-data.ts Server-only cached reads of the catalogue (the storefront)
+lib/inventory-data.ts Server-only, uncached reads and writes for Inventory
+lib/inventory.ts      Inventory list logic (lowest price, grouping), pure
+lib/product-form.ts   Product edit form values and validation, pure
 lib/catalogue.ts      Catalogue types and pure logic (filters, "from" price, defaults)
 lib/artwork.ts        Illustrations, hero palettes and slides, keyed by slug
 lib/bag.ts            Bag lines: merging, matching against the catalogue, totals
@@ -95,34 +100,18 @@ proxy.ts              Refreshes the Admin session on /admin
 lib/*.test.ts         Vitest unit tests
 supabase/             Local stack config and migrations (schema and starting data)
 e2e/                  Playwright browser journeys
+scripts/              `npm run doctor`
 public/               Static assets
 .github/workflows/    CI
 ```
 
-### Catalogue and database
+### How it works
 
-Products, Categories, Sizes, Choice groups and Options live in Postgres. The tables are defined in `lib/db/schema.ts`; **Row Level Security is on for every table with no policies**, so the public Supabase key reads nothing, and all access goes through server-only code (`lib/db/client.ts`, which uses the pooled connection string with prepared statements off).
+The architecture notes (the catalogue and its cache, the Bag, Admin sign-in, Inventory) live in [`CLAUDE.md`](CLAUDE.md), under Layout and Admin auth, so each fact has one home. What a person needs to know:
 
-- **Migrations** are generated by drizzle-kit straight into `supabase/migrations` (`npm run db:generate`), so there is one source of truth. The starting data (two Categories, the four Products, prices in cents marked as Sample prices) is a migration too, so `npx supabase db reset` leaves a database with the schema and the starting data.
-- **Reads** go through `lib/catalogue-data.ts`: `'use cache'` functions tagged `catalogue`. Their `cacheLife` meets the `ensureStatic = "navigation"` limits the product page needs. After changing data, revalidate the `catalogue` tag. Hidden Products and Products in a hidden Category never leave that module.
-- **Tints and Tags** are fixed lists in code (`lib/catalogue.ts`); the database stores their keys.
-- **Artwork** (illustrations, hero cake palettes, bag thumbnails) stays in code, keyed by slug, in `lib/artwork.ts`, until photos replace it. The three hero slides stay in code too; a slide whose Product is Hidden drops out.
-- Prices are cents; `formatPrice` shows "$48" when whole and "$4.50" otherwise. "From" is the lowest Size price, and the first Size by position is selected by default.
-- Until Inventory exists, change the catalogue by editing the database directly (Supabase's table editor, or SQL), then wait for the cache to refresh (up to 5 minutes) or revalidate the `catalogue` tag.
-
-### Bag
-
-`lib/bag.ts` holds the Bag's logic and `lib/cart.tsx` its store. The store is an external store read through `useSyncExternalStore`. The server snapshot is always the empty bag, so hydration never mismatches. Check `hydrated` before showing cart-dependent UI.
-
-- Storage key: `charlotte:cart:v2`. The old `charlotte:cart:v1` is removed on load.
-- A line stores the Product (slug, plus the name it was added under for display), the Size ID, `{ choiceGroupId: optionId }`, the Message, the date and the quantity. It stores no price: totals always use today's prices.
-- Lines merge on Product, Size, Options, Message and date. Quantity is clamped to 1–9. Delivery is $8.
-- A line is **unavailable** when its Product is missing, Hidden or Sold out (or in a hidden Category), or when its Size or an Option no longer exists. The Bag page keeps it, says "No longer available", leaves it out of the total and offers only "Remove".
-- The Bag page passes the visible catalogue to `BagView` from the server, because the server cannot see what the browser's bag holds.
-
-### Admin sign-in
-
-Admins sign in to `/admin` with an email link; there are no passwords and no public sign-up. Only addresses in the `admins` table are emailed, and every admin request checks that the session's email is still in it, so a session obtained by calling Supabase directly opens nothing. Sessions last 30 days from the last visit. The sign-in form answers every valid address with the same message, so it cannot be used to find out who the Admins are. Locally, `supabase/seed.sql` adds the test Admin `admin@example.test`; open the sign-in email in the local test mailbox at [http://127.0.0.1:54324](http://127.0.0.1:54324). The link only works in the browser that asked for it.
+- Admins change Products in Inventory (`/admin/inventory`): a Status from the list, everything else on the Product's edit page. Saving refreshes the shop straight away, with no redeploy. Categories (adding, renaming, hiding, ordering), new Products and photos still change by editing the database, then waiting for the cache to refresh (up to 5 minutes) or revalidating the `catalogue` tag.
+- Admins sign in with an email link; there are no passwords. Locally, sign in as `admin@example.test` and open the email in the test mailbox at [http://127.0.0.1:54324](http://127.0.0.1:54324). The link only works in the browser that asked for it.
+- The Bag lives in the customer's browser (`localStorage`), so the server never sees it.
 
 ## Handover steps for a person
 

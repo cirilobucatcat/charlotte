@@ -1,19 +1,88 @@
+import Link from "next/link";
 import { Eyebrow } from "@/components/Eyebrow";
+import { ProductThumb } from "@/components/ProductThumb";
+import { StatusControl } from "@/components/StatusControl";
 import { requireAdmin } from "@/lib/admin";
+import { INVENTORY_PATH } from "@/lib/admin-paths";
+import { formatPrice } from "@/lib/format";
+import type { InventoryProduct } from "@/lib/inventory";
+import { getInventory } from "@/lib/inventory-data";
 
-// A placeholder until the Inventory list arrives (slice 3 of the Inventory feature).
 export default async function InventoryPage() {
   await requireAdmin();
+  const categories = await getInventory();
 
   return (
-    <section className="flex flex-col gap-5">
-      <Eyebrow line>Products and Categories</Eyebrow>
-      <h1 className="font-serif text-[clamp(48px,5.6vw,80px)] leading-[0.95] font-normal tracking-[-0.02em]">
-        Your <em className="text-rose">Inventory</em>
-      </h1>
-      <p className="max-w-[520px] text-lg leading-[1.7] font-light text-muted">
-        You are signed in. The list of Products will appear here.
-      </p>
-    </section>
+    <div className="flex flex-col gap-12 md:gap-[72px]">
+      <section className="flex flex-col gap-5">
+        <Eyebrow line>Products and Categories</Eyebrow>
+        <h1 className="font-serif text-[clamp(48px,5.6vw,80px)] leading-[0.95] font-normal tracking-[-0.02em]">
+          Your <em className="text-rose">Inventory</em>
+        </h1>
+        <p className="max-w-[520px] text-lg leading-[1.7] font-light text-muted">
+          Every Product, by Category. Change a Status with one tap and the shop updates straight away.
+        </p>
+      </section>
+
+      {categories.length === 0 && <p className="text-[15px] font-light text-muted">There are no Categories yet.</p>}
+
+      {categories.map((category) => (
+        <section key={category.id} aria-labelledby={`category-${category.id}`} className="flex flex-col">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-5">
+            <h2 id={`category-${category.id}`} className="font-serif text-[28px] leading-[1.05] font-normal">
+              {category.name}
+            </h2>
+            {category.hidden && (
+              <span className="rounded-full border border-line px-3 py-1 text-xs font-medium tracking-[0.16em] text-muted uppercase">
+                Hidden
+              </span>
+            )}
+          </div>
+          {category.products.length === 0 ? (
+            <p className="border-t border-line py-5 text-[15px] font-light text-muted">No Products in this Category.</p>
+          ) : (
+            <ul className="flex flex-col border-b border-line">
+              {category.products.map((product) => (
+                <ProductRow key={product.id} product={product} />
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function priceLine(product: InventoryProduct) {
+  if (product.fromPriceCents === null) return "No Sizes yet";
+  const price = formatPrice(product.fromPriceCents);
+  return product.sizeCount > 1 ? `From ${price}` : price;
+}
+
+/** The name is the row's link (stretched over the row); the Status control sits above it. */
+function ProductRow({ product }: { product: InventoryProduct }) {
+  return (
+    <li className="relative flex flex-col gap-4 border-t border-line py-5 md:flex-row md:items-center md:justify-between md:gap-8">
+      <div className="flex min-w-0 items-center gap-4">
+        <ProductThumb slug={product.slug} tint={product.tint} />
+        <div className="flex min-w-0 flex-col gap-1">
+          <h3 className="font-serif text-[22px] leading-[1.05] font-normal">
+            <Link
+              href={`${INVENTORY_PATH}/${product.id}`}
+              className="transition-colors after:absolute after:inset-0 hover:text-rose"
+            >
+              {product.name}
+            </Link>
+          </h3>
+          <p className="text-[15px] font-normal">
+            {priceLine(product)}
+            {product.fromIsSample && <span className="ml-2 text-[13px] font-light text-muted">Sample price</span>}
+          </p>
+        </div>
+      </div>
+      <div className="relative z-10 md:w-[360px] md:flex-none">
+        <StatusControl productId={product.id} productName={product.name} status={product.status} />
+      </div>
+    </li>
   );
 }
