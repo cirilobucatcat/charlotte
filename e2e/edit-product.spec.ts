@@ -38,7 +38,8 @@ test.describe("Editing a Product", () => {
     const sizes = page.getByRole("group", { name: "Size" });
     await press(sizes.getByRole("button", { name: /^8″/ }));
     await expect(addToBagButton(page)).toHaveAccessibleName("Add to bag $66.50");
-    await expect(sizes.getByRole("button", { name: /^8″/ })).toContainText("$66.50");
+    // The big price under the name. Size cards show no price.
+    await expect(page.getByText("$66.50", { exact: true }).filter({ visible: true }).first()).toBeVisible();
 
     await page.goto("/bag");
     await expect(bagLine(page, strawberry.name)).toContainText("$66.50");
@@ -119,7 +120,11 @@ test.describe("Editing a Product", () => {
     await expect(page.getByLabel("Message on the cake")).toBeVisible();
 
     await openEditor(page, strawberry.name);
-    await page.getByRole("switch", { name: "Allows a Message" }).uncheck();
+    // The checkbox is visually hidden behind its drawn track, so click the label, as a person does.
+    const allowsMessage = page.getByRole("switch", { name: "Allows a Message" });
+    await expect(allowsMessage).toBeChecked();
+    await page.getByText("Allows a Message", { exact: true }).click();
+    await expect(allowsMessage).not.toBeChecked();
     await saveChanges(page);
 
     await page.goto(`/shop/${strawberry.slug}`);

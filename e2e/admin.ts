@@ -1,6 +1,6 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import { addAdmin } from "./db";
-import { press } from "./helpers";
+import { hydrated } from "./helpers";
 import { mailboxSnapshot, waitForSignInLink } from "./mailbox";
 
 /** What the sign-in form says after any valid address, approved or not. */
@@ -25,7 +25,8 @@ export async function requestSignInLink(page: Page, address: string) {
   await page.goto("/admin/sign-in");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
   const send = page.getByRole("button", { name: "Send sign-in link" });
-  await press(send);
+  // Wait only: a click here would submit the empty form, and its answer resets the field.
+  await hydrated(send);
   await page.getByLabel("Email address").fill(address);
   await send.click();
 }

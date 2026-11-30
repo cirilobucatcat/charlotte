@@ -8,9 +8,10 @@ import { authCookieOptions, supabaseEnv } from "@/lib/supabase/config";
  *
  * 1. Keeps the session fresh: refreshes an expired token, and renews the session cookies on every
  *    visit so the 30 days count from the last visit.
- * 2. A quick, optimistic redirect for visitors with no session at all. It does not know who the
+ * 2. A quick, optimistic redirect for page visits with no session at all. It does not know who the
  *    Admins are, so it is not the gate: every admin page and action calls requireAdmin()
- *    (lib/admin.ts), which checks the `admins` table.
+ *    (lib/admin.ts), which checks the `admins` table. Server actions (POSTs) pass through: the
+ *    client cannot follow a redirect made here, so requireAdmin() has to send them to sign-in.
  */
 const OPEN_PATHS = [SIGN_IN_PATH, CONFIRM_PATH];
 
@@ -45,7 +46,7 @@ export async function proxy(request: NextRequest) {
       if (!name.startsWith("sb-") || name.includes("code-verifier") || written.has(name)) continue;
       response.cookies.set(name, value, authCookieOptions);
     }
-  } else if (!OPEN_PATHS.includes(request.nextUrl.pathname)) {
+  } else if ((request.method === "GET" || request.method === "HEAD") && !OPEN_PATHS.includes(request.nextUrl.pathname)) {
     const redirect = NextResponse.redirect(new URL(SIGN_IN_PATH, request.url));
     // Keep any cookies this request cleared (an expired session), and never let a CDN cache it.
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
