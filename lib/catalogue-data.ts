@@ -11,7 +11,8 @@ import {
   type TintKey,
 } from "./catalogue";
 import { db } from "./db/client";
-import { categories, choiceGroups, options, products, sizes } from "./db/schema";
+import { categories, choiceGroups, options, productPhotos, products, sizes } from "./db/schema";
+import { photoAlt, photoUrl } from "./photos";
 
 /*
  * The storefront's only way to read the catalogue. Every function is cached
@@ -24,12 +25,15 @@ import { categories, choiceGroups, options, products, sizes } from "./db/schema"
 const LIFE = { stale: 60, revalidate: 300, expire: 86_400 };
 
 async function loadCatalogue(): Promise<Catalogue> {
-  // Five small reads, one after another: the result is cached, so speed does not matter here.
+  // Six small reads, one after another: the result is cached, so speed does not matter here.
   const categoryRows = await db.select().from(categories).orderBy(asc(categories.position));
   const productRows = await db.select().from(products).orderBy(asc(products.position));
   const sizeRows = await db.select().from(sizes).orderBy(asc(sizes.position));
   const groupRows = await db.select().from(choiceGroups).orderBy(asc(choiceGroups.position));
   const optionRows = await db.select().from(options).orderBy(asc(options.position));
+  const photoRows = await db.select().from(productPhotos).orderBy(asc(productPhotos.position));
+  // Photos are addressed through the Supabase project's URL; without it Products show their artwork.
+  const supabaseUrl = process.env.SUPABASE_URL;
 
   const shown = categoryRows.filter((c) => !c.hidden);
   const summaries = shown.map((c) => ({ id: c.id, name: c.name, shortName: c.shortName }));
@@ -55,6 +59,11 @@ async function loadCatalogue(): Promise<Catalogue> {
         status: row.status,
         allowsMessage: row.allowsMessage,
         category,
+        photos: supabaseUrl
+          ? photoRows
+              .filter((photo) => photo.productId === row.id)
+              .map((photo) => ({ url: photoUrl(supabaseUrl, photo.path), alt: photoAlt(photo.alt, row.name) }))
+          : [],
         sizes: sizeRows
           .filter((s) => s.productId === row.id)
           .map((s) => ({

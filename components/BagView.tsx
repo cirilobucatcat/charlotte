@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useMemo } from "react";
 import type { Artwork } from "@/lib/artwork";
@@ -18,7 +19,7 @@ const modes: { value: Fulfilment; label: string }[] = [
 ];
 
 /** How a visible Product looks in the bag: its Tint's hex colour and its mini cake. */
-export type BagAppearance = Record<string, { tint: string; thumb: Artwork["thumb"] }>;
+export type BagAppearance = Record<string, { tint: string; thumb: Artwork["thumb"]; image?: string }>;
 
 /** Used behind the mini arch of a line whose Product is no longer shown. */
 const NO_TINT = tintColor("strawberry");
@@ -36,10 +37,14 @@ function BagLine({ resolved, appearance }: { resolved: ResolvedLine; appearance:
 
   const arch = (
     <span
-      className="flex h-[104px] w-[82px] flex-none items-end justify-center overflow-hidden rounded-arch"
+      className="relative flex h-[104px] w-[82px] flex-none items-end justify-center overflow-hidden rounded-arch"
       style={{ backgroundColor: look?.tint ?? NO_TINT }}
     >
-      {look && <MiniCake {...look.thumb} className="mb-2 h-auto w-[66px]" />}
+      {look?.image ? (
+        <Image src={look.image} alt="" fill sizes="82px" className="object-cover object-bottom" />
+      ) : (
+        look && <MiniCake {...look.thumb} className="mb-2 h-auto w-[66px]" />
+      )}
     </span>
   );
 

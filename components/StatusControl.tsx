@@ -8,7 +8,7 @@ import { SegmentedControl } from "./SegmentedControl";
 
 /**
  * A Product's Status as a segmented control. Tapping saves straight away: the control moves at
- * once, and if the server refuses or fails it moves back and says why (the form error state: a
+ * once, and if the server refuses (a Product with no photo and no built-in artwork stays Hidden) or fails it moves back and says why (the form error state: a
  * `rose` line under the control, announced).
  */
 export function StatusControl({ productId, productName, status }: { productId: string; productName: string; status: Status }) {

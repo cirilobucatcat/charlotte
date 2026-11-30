@@ -34,6 +34,8 @@ export type InventoryProduct = {
   fromPriceCents: number | null;
   /** Whether that lowest price is still a Sample price. */
   fromIsSample: boolean;
+  /** The main photo's address, or null when it has none (it then shows its built-in artwork). */
+  photoUrl: string | null;
 };
 
 export type InventoryCategory = {
@@ -55,6 +57,7 @@ export function groupInventory(
     categoryId: string;
     position: number;
     sizes: readonly { priceCents: number; isSample: boolean }[];
+    mainPhotoUrl: string | null;
   }[],
 ): InventoryCategory[] {
   return [...categories]
@@ -77,6 +80,7 @@ export function groupInventory(
             sizeCount: p.sizes.length,
             fromPriceCents: lowest?.priceCents ?? null,
             fromIsSample: lowest?.isSample ?? false,
+            photoUrl: p.mainPhotoUrl,
           };
         }),
     }));

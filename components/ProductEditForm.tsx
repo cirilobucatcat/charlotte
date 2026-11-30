@@ -5,6 +5,7 @@ import { saveProductForm } from "@/app/admin/inventory/actions";
 import { INVENTORY_PATH } from "@/lib/admin-paths";
 import { STATUSES, TAGS, TINTS, tintColor, type Status, type TagId, type TintKey } from "@/lib/catalogue";
 import { STATUS_LABELS } from "@/lib/inventory";
+import { NO_IMAGE_MESSAGE, PHOTO_RULES, canLeaveHidden as productCanLeaveHidden, type PhotoView } from "@/lib/photos";
 import {
   describeField,
   fieldId,
@@ -19,6 +20,7 @@ import {
   type SizeValues,
 } from "@/lib/product-form";
 import { Button } from "./Button";
+import { ProductPhotos } from "./ProductPhotos";
 import { Eyebrow } from "./Eyebrow";
 import { CheckboxField, ChipInput, FieldError, SelectField, SwitchField, TextAreaField } from "./FormFields";
 import { SegmentedControl } from "./SegmentedControl";
@@ -49,6 +51,8 @@ export function ProductEditForm({
   origin,
   initial,
   categories,
+  initialPhotos,
+  hasArtwork,
 }: {
   productId: string;
   slug: string;
@@ -56,8 +60,15 @@ export function ProductEditForm({
   origin: string;
   initial: ProductFormValues;
   categories: { id: string; name: string; hidden: boolean }[];
+  initialPhotos: PhotoView[];
+  /** Whether the Product has built-in artwork, so it can be shown without a photo. */
+  hasArtwork: boolean;
 }) {
   const [values, setValues] = useState(initial);
+  // Photos are saved as they change, apart from the rest of the form (see ProductPhotos).
+  const [photos, setPhotos] = useState(initialPhotos);
+  const canLeaveHidden = productCanLeaveHidden({ photoCount: photos.length, hasArtwork });
+  const [statusRefused, setStatusRefused] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [formError, setFormError] = useState<string>();
   const [saved, setSaved] = useState(false);
@@ -87,7 +98,7 @@ export function ProductEditForm({
     setSaved(false);
     setFormError(undefined);
 
-    const checked = validateProductForm(values, { categoryIds: categories.map((c) => c.id) });
+    const checked = validateProductForm(values, { categoryIds: categories.map((c) => c.id), canLeaveHidden });
     if (!checked.ok) {
       showErrors(checked.errors);
       return;
@@ -264,6 +275,23 @@ export function ProductEditForm({
         />
       </Section>
 
+      <Section
+        title="Photos"
+        description={`${PHOTO_RULES} Photos are saved as soon as you change them.`}
+      >
+        <ProductPhotos
+          productId={productId}
+          productName={values.name}
+          tint={tintColor(values.tint)}
+          hasArtwork={hasArtwork}
+          photos={photos}
+          onChange={(next) => {
+            setPhotos(next);
+            setStatusRefused(false);
+          }}
+        />
+      </Section>
+
       <Section title="Status and address">
         <div className="flex flex-col gap-2.5">
           <SegmentedControl
@@ -271,9 +299,20 @@ export function ProductEditForm({
             describedBy={error("status") ? id("status") : undefined}
             options={STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] }))}
             value={values.status as Status}
-            onChange={(status) => set("status", status)}
+            onChange={(status) => {
+              // A Product with no photo and no built-in artwork has to stay Hidden.
+              if (status !== "hidden" && !canLeaveHidden) {
+                setStatusRefused(true);
+                return;
+              }
+              setStatusRefused(false);
+              set("status", status);
+            }}
           />
-          <FieldError id={id("status")}>{error("status")}</FieldError>
+          <FieldError id={id("status")}>{error("status") ?? (statusRefused ? NO_IMAGE_MESSAGE : undefined)}</FieldError>
+          {!canLeaveHidden && !statusRefused && !error("status") && (
+            <p className="text-[13px] font-light text-muted">{NO_IMAGE_MESSAGE}</p>
+          )}
         </div>
         <div className="flex flex-col gap-2">
           <p className="text-xs font-medium tracking-[0.2em] uppercase">Slug</p>

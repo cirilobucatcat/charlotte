@@ -58,6 +58,21 @@ export const sizes = pgTable(
   (t) => [check("sizes_price_cents_nonnegative", sql`${t.priceCents} >= 0`)],
 ).enableRLS();
 
+/**
+ * A Product's photos, in order: the first is the main image. `path` is the object's path in the
+ * public `product-photos` Storage bucket (see lib/photos.ts); `alt` is null until the Admin
+ * overrides the default, which is the Product's name.
+ */
+export const productPhotos = pgTable("product_photos", {
+  id: uuid().primaryKey().defaultRandom(),
+  productId: uuid("product_id")
+    .notNull()
+    .references(() => products.id, { onDelete: "cascade" }),
+  path: text().notNull().unique(),
+  alt: text(),
+  position: integer().notNull(),
+}).enableRLS();
+
 export const choiceGroups = pgTable("choice_groups", {
   id: uuid().primaryKey().defaultRandom(),
   productId: uuid("product_id")

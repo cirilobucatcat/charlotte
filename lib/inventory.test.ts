@@ -27,6 +27,7 @@ describe("groupInventory", () => {
     categoryId: "c1",
     position: 0,
     sizes: [{ priceCents: 4800, isSample: true }],
+    mainPhotoUrl: null,
     ...over,
   });
 
@@ -80,5 +81,16 @@ describe("groupInventory", () => {
       [product({ sizes: [] })],
     );
     expect(category.products[0]).toMatchObject({ sizeCount: 0, fromPriceCents: null, fromIsSample: false });
+  });
+
+  it("shows the main photo, or none", () => {
+    const [category] = groupInventory(
+      [{ id: "c1", name: "Cakes", hidden: false, position: 0 }],
+      [
+        product({ id: "a", position: 0 }),
+        product({ id: "b", position: 1, mainPhotoUrl: "http://x/y.jpg" }),
+      ],
+    );
+    expect(category.products.map((p) => p.photoUrl)).toEqual([null, "http://x/y.jpg"]);
   });
 });

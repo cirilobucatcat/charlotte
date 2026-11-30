@@ -35,6 +35,10 @@ _Avoid_: subtitle, tagline
 **Badge**:
 A two- or three-word marker on a Product's arch ("Signature", "Eggless option"). A Product has at most one.
 
+**Photo**:
+A picture of a Product, up to four. The first is the main image shown on its card, page and in the Bag; a Product without photos shows its built-in artwork. Its alt text is the Product's name unless the Admin writes another.
+_Avoid_: image, picture
+
 **Tint**:
 The colour behind a Product's arch, one of strawberry, chocolate, lemon or pistachio.
 _Avoid_: background, colour

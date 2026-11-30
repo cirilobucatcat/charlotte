@@ -43,6 +43,9 @@ export type CatalogueOption = { id: string; name: string; isDefault: boolean };
 
 export type CatalogueChoiceGroup = { id: string; name: string; options: CatalogueOption[] };
 
+/** One of a Product's photos, ready to show: its public address and its alt text (the Product's name unless overridden). */
+export type CataloguePhoto = { url: string; alt: string };
+
 /** A Product the storefront may show: never Hidden, never in a hidden Category. */
 export type CatalogueProduct = {
   slug: string;
@@ -57,6 +60,8 @@ export type CatalogueProduct = {
   status: Exclude<Status, "hidden">;
   allowsMessage: boolean;
   category: CategorySummary;
+  /** In order; the first is the main image. Empty means the Product shows its built-in artwork. */
+  photos: CataloguePhoto[];
   /** In position order: the first is the default. */
   sizes: CatalogueSize[];
   choiceGroups: CatalogueChoiceGroup[];
