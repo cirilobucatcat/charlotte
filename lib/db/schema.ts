@@ -76,3 +76,16 @@ export const options = pgTable("options", {
   position: integer().notNull(),
   isDefault: boolean("is_default").notNull().default(false),
 }).enableRLS();
+
+/**
+ * The Admins: addresses approved to sign in to Inventory (ADR-0001). Edited in
+ * the Supabase dashboard. Stored trimmed and lower-cased; the check constraint
+ * keeps it that way, because sign-in looks addresses up in that form.
+ */
+export const admins = pgTable(
+  "admins",
+  {
+    email: text().primaryKey(),
+  },
+  (t) => [check("admins_email_normalised", sql`${t.email} = lower(btrim(${t.email}))`)],
+).enableRLS();

@@ -2,29 +2,35 @@
 
 Next.js 16.4 (App Router) + React 19 + TypeScript + Tailwind CSS v4. No component library, no icon package. The catalogue (Products, Categories, Sizes, Choice groups, Options) lives in Supabase Postgres, read through Drizzle by server-only code; the Bag (cart) lives in localStorage. Terms are defined in `GLOSSARY.md`; decisions in `docs/adr/`.
 
-Routes: `/` (home), `/shop/[slug]` (product; `/cakes/:slug` redirects there permanently), `/bag`. The original design references (`Main`, `Product`, `MobileHome`, `MobileCart` `.dc.html`) are not committed. When asked to match "the reference", ask for them.
+Routes: `/` (home), `/shop/[slug]` (product; `/cakes/:slug` redirects there permanently), `/bag`, and the private Inventory under `/admin` (`/admin` redirects to `/admin/inventory`; `/admin/sign-in`, `/admin/confirm`). The original design references (`Main`, `Product`, `MobileHome`, `MobileCart` `.dc.html`) are not committed. When asked to match "the reference", ask for them.
 
 ## Commands
 
-- Needs a database: `npx supabase start` (Docker), then copy `.env.example` to `.env.local`. `next dev` and `next build` both read the catalogue. `npx supabase db reset` rebuilds the local database from `supabase/migrations` (schema and starting data). Stop it with `npx supabase stop`.
+- Needs a database: `npx supabase start` (Docker), then copy `.env.example` to `.env.local` and fill `SUPABASE_URL` / `SUPABASE_ANON_KEY` from `npx supabase status -o env` (admin sign-in; server-side only, so not `NEXT_PUBLIC_`). `next dev` and `next build` both read the catalogue. `npx supabase db reset` rebuilds the local database from `supabase/migrations` (schema and starting data) plus `supabase/seed.sql` (local only: the test Admin `admin@example.test`; `supabase db push` never sends it to a hosted project). Stop it with `npx supabase stop`.
 - `npm run dev`: dev server on :3000 (writes to `.next/dev`, so it can run alongside a build)
 - `npm run build`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`: all must pass with zero errors
 - `npm run typecheck` (`next typegen && tsc --noEmit`): typecheck outside a build (`PageProps` / `LayoutProps` are generated globals)
 - `npm test`: Vitest unit tests, `lib/*.test.ts` (pure logic only: Bag matching, prices, filters; no database)
 - `npm run db:generate`: write a new migration into `supabase/migrations` after editing `lib/db/schema.ts`
-- `npm run test:e2e`: Playwright journeys in `e2e/`, each run in desktop Chromium and phone WebKit (`npx playwright install chromium webkit` once). It builds and starts the production server itself (`PORT=3100` to use another port), or reuses whatever is already on that port; it needs the local Supabase stack. Journeys that change data (`e2e/catalogue-changes.spec.ts`) run last, one project at a time, and reset the database through `e2e/db.ts`, which also refreshes the storefront cache via `POST /api/revalidate`. CI (`.github/workflows/ci.yml`) starts Supabase and runs these checks on every PR
+- `npm run test:e2e`: Playwright journeys in `e2e/`, each run in desktop Chromium and phone WebKit (`npx playwright install chromium webkit` once). It builds and starts the production server itself (`PORT=3100` to use another port), or reuses whatever is already on that port; it needs the local Supabase stack. Journeys that change data (`e2e/catalogue-changes.spec.ts`) run last, one project at a time, and reset the database through `e2e/db.ts`, which also refreshes the storefront cache via `POST /api/revalidate`. Admin journeys (`e2e/admin.spec.ts`) sign in for real: they read the emailed link from the local Supabase test mailbox (Mailpit, `http://127.0.0.1:54324`, `e2e/mailbox.ts`; override with `MAILBOX_URL`) and need `SUPABASE_ANON_KEY` in the environment or `.env.local`. Each test that runs in both projects uses its own approved address (`approvedAddress`), because a sign-in link only works in the browser that asked for it. CI (`.github/workflows/ci.yml`) starts Supabase, exports its API URL and anon key, and runs these checks on every PR
 - e2e tests select by role, label and visible text, never class names, and must not import app code (`lib/`): they spell out names and prices, so they check what customers see rather than what the code says
 
 ## Next.js 16 specifics (read `node_modules/next/dist/docs/` before changing routing or caching)
 
 - `cacheComponents` and `partialPrefetching` are on in `next.config.ts`. Tailwind runs through the `@tailwindcss/turbopack` loader there (there is no PostCSS config).
+- Route groups: the storefront lives in `app/(shop)/` (home, `bag`, `shop/[slug]`) and Inventory in `app/admin/`. `app/layout.tsx` is only `<html>`, fonts and `<body>`; it has no chrome.
+- Admin pages read cookies, so they are request-specific: `app/admin/layout.tsx` wraps its children (and the session bit of its header) in `<Suspense>`, and no admin page exports `ensureStatic` (only `shop/[slug]` does).
 - Dynamic routes need `generateStaticParams`. `dynamicParams` is not allowed; call `notFound()` for unknown params.
 - `app/shop/[slug]/page.tsx` exports `ensureStatic = "navigation"`. Without it, the first request for an unknown slug returns 200 (the App Shell) instead of 404. Even with it, the 404's not-found UI renders client-side (framework behaviour).
+- `proxy.ts` (Next 16's replacement for middleware; Node runtime) is scoped to `/admin`. It is not the gate; see Admin auth below.
 - Pages stay mounted but hidden after navigation (React `<Activity>`). Reset transient UI in a `useLayoutEffect` cleanup; see the "added" confirmation in `ProductPurchase.tsx`.
 
 ## Layout
 
 - `supabase/`: local stack config and `migrations/`. The schema migration is generated by drizzle-kit from `lib/db/schema.ts`; `*_starting_data.sql` is the starting data (the four Products, prices ×100, Sample price flag on). One source of truth: `supabase db reset` and the e2e reset helper both replay it.
+- `app/(shop)/layout.tsx`: wraps the storefront in `components/StorefrontShell.tsx` (skip link, Header, Footer, MobileTabBar, `CartProvider`, and the `max-md:pb-[82px]` padding that keeps content clear of the tab bar; it is on this wrapper, not `<body>`, so admin pages don't get it). `app/not-found.tsx` (URLs matching no route) wraps `NotFoundContent` in the same shell; `app/(shop)/not-found.tsx` (a missing Product) renders it bare, since it already sits in the shop layout.
+- `app/admin/`: Inventory's own calm layout (an "Inventory" title, the signed-in email, "Sign out"; no storefront chrome; works at 375px), `robots: noindex, nofollow`. `actions.ts` holds the `sendSignInLink` and `signOut` server actions; `confirm/route.ts` trades the emailed link for a session.
+- `lib/admin.ts`, `lib/admin-email.ts`, `lib/supabase/`, `proxy.ts`: see Admin auth.
 - `lib/db/`: `schema.ts` (Drizzle tables; Row Level Security is on with no policies, so the public key reads nothing) and `client.ts` (server-only; `DATABASE_URL`, `prepare: false` for Supabase's pooled connection).
 - `lib/catalogue-data.ts`: the only reader of the database. Server-only `'use cache'` functions (`getCatalogue`, `getProduct`, `getVisibleSlugs`) tagged `catalogue`, with a `cacheLife` that meets the `ensureStatic = "navigation"` limits (expire ≥ 5 min, stale ≥ 30 s, revalidate ≠ 0). Hidden Products and Products in a hidden Category never leave it. After changing data, call `revalidateTag(CATALOGUE_TAG, ...)`.
 - `lib/catalogue.ts`: catalogue types and pure logic, safe for client components: Tints (keys → hex), Tags, `fromPriceCents`, `defaultOptions`, `buildFilters` / `matchesFilter`, `relatedProducts`, `toBagProduct`. Client components never import `lib/catalogue-data.ts`; data reaches them as props from server components.
@@ -35,6 +41,15 @@ Routes: `/` (home), `/shop/[slug]` (product; `/cakes/:slug` redirects there perm
 - `app/api/revalidate`: refreshes the catalogue cache. Answers 404 unless `REVALIDATE_TOKEN` is set and sent as `x-revalidate-token`; it exists for the browser tests.
 - `components/illustrations/`: flat SVG cakes ported verbatim from the references. Use `useId()` for gradient/path ids. `ProductMedia` switches to `next/image` when an `image` is passed; the arch layout stays the same.
 - `components/icons.tsx`: line icons ported from the references (24px grid, 1.4 stroke). Add new icons here rather than installing `lucide-react`.
+
+## Admin auth
+
+- Supabase Auth through `@supabase/ssr`, server-side only (server actions, the confirm route, `proxy.ts`); the browser never talks to Supabase. `lib/supabase/server.ts` makes a per-request client; `lib/supabase/config.ts` holds the env names and cookie options.
+- Flow: `/admin/sign-in` posts an email to `sendSignInLink`. It validates with `parseSignInEmail` (`lib/admin-email.ts`, trimmed and lower-cased), looks the address up in the `admins` table, and only emails approved addresses. Approved or not, the page shows the same "If that address is approved, a sign-in link is on its way" (failures to send are logged, never shown). The link goes through Supabase and lands on `/admin/confirm` with a one-time `code` (PKCE, so it must be opened in the browser that asked for it); the route trades it for the session cookie, re-checks `admins`, and signs anyone else straight out.
+- **The real gate** is `requireAdmin()` / `getAdmin()` in `lib/admin.ts`: the session's verified email (`getUser()`, which asks the auth server) must be in `admins`. Call `requireAdmin()` first in every admin page and server action (sign-in and sign-out are the exceptions: they are how a session starts and ends); a session alone, including one obtained by calling Supabase directly, opens nothing. Not approved or signed out redirects to `/admin/sign-in`.
+- `proxy.ts` (matcher `/admin`) refreshes an expired session and re-issues the `sb-` cookies on every visit, so the 30-day `maxAge` counts from the last visit. It also redirects visitors with no session at all (an optimistic check; it does not know who the Admins are). Sign-out uses `scope: "local"`, ending only this browser's session.
+- `admins` (one `email` column, lower-case, edited in the Supabase dashboard) has Row Level Security on and no policies, like every table.
+- Supabase Auth settings (Site URL, redirect URLs) for the local stack are in `supabase/config.toml`; hosted projects are set in the dashboard (README, handover steps).
 
 ## Conventions
 
@@ -107,21 +122,25 @@ Slow and quiet. Marquee loops every 16s; rotating badge turns once per 22s; prod
 
 Warm, assured, unhurried. Short plain sentences; no exclamation marks, emoji or urgency. Lead with the cake and the moment. Product names in Title Case; ingredient notes are three items joined by middle dots ("Vanilla chiffon · strawberry · chantilly"); sizes use the inch mark and say who they feed ("8″ · Serves 10–12"); prices "$48" / "from $48". British-leaning spelling (favourite, centrepiece, colour). Unknown facts stay as visible `[bracketed]` placeholders.
 
+### Form error states
+
+`TextField` (label + underline input + message) is the one field with an error state; reuse it for every Inventory form. When `error` is set: the underline turns `rose`; the message sits under the field in 13px `rose` text, is linked with `aria-describedby`, and is announced (`role="alert"`); the input gets `aria-invalid`. The input keeps what was typed. Messages are plain, calm sentences naming what to do ("Enter a valid email address."), never colour alone and never an exclamation mark. A page-level problem (an expired sign-in link) is a `rose` 15px line with `role="alert"` above the form. A confirmation is a `role="status"` line led by a pink dot. Forms that validate on the server set `noValidate` and work without JavaScript (`useActionState`).
+
 ### Not yet in the system
 
-Form error states, an empty-bag illustration, and a dark theme (the site is light-only; the system's dark values are a proposal). Build them from the existing tokens and components, then document them here.
+An empty-bag illustration, and a dark theme (the site is light-only; the system's dark values are a proposal). Build them from the existing tokens and components, then document them here.
 
 ## Responsive behaviour
 
 - Below `md` (768px) the mobile references apply. The home page reorders to hero → collection, then the marquee and the rest (`max-md:order-1`). Cards become 2-up with a "+" button. The rotating badge is hidden on phones; the "New season" pill shows instead.
 - Nav links hide below 860px, where the menu button (a modal `<dialog>` sheet) takes over.
-- The tab bar is fixed and 82px tall below `md`. The bottom padding is on `<body>` (not `<main>`) so the footer isn't covered. The bag summary sticks at `bottom-[82px]` on mobile.
+- The tab bar is fixed and 82px tall below `md`. The bottom padding is on the `StorefrontShell` wrapper (not `<main>`, and not `<body>`, which admin pages share) so the footer isn't covered. The bag summary sticks at `bottom-[82px]` on mobile.
 - Collection filters: All, then each shown Category by short name in position order, then the Tag filters (driven by product `tags`). With today's data desktop shows All · Cakes · Petits · Eggless; mobile shows All · Cakes · Petits · Weddings · Gift boxes. The product breadcrumb uses the Category's full name.
 - The marquee repeats its word list 4× and moves −25% per 16s, so it loops seamlessly at 1920px.
 
 ## Not implemented yet (placeholders)
 
-Search, account and saved (header/tab-bar buttons with no action), footer Care links (`href="#"`), checkout, newsletter backend (the form only shows a thank-you), and the bag's collection/delivery time picker. "Start your design" links to the Strawberry Charlotte product page. Inventory (managing the catalogue) and Admin sign-in are later slices of the same feature; until then the catalogue changes by editing the database.
+Search, account and saved (header/tab-bar buttons with no action), footer Care links (`href="#"`), checkout, newsletter backend (the form only shows a thank-you), and the bag's collection/delivery time picker. "Start your design" links to the Strawberry Charlotte product page. Inventory itself (the list, editing Products and Categories, photos) are later slices of the same feature: `/admin/inventory` is a placeholder behind sign-in. Until then the catalogue changes by editing the database.
 
 ## Agent skills
 

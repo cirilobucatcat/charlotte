@@ -44,3 +44,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Playwright: saved Admin sessions
+/e2e/.auth/
+
+# Supabase CLI link state
+/supabase/.temp/
+/supabase/.branches/

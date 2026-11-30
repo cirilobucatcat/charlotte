@@ -9,6 +9,8 @@ import postgres from "postgres";
  */
 export const DATABASE_URL = process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 export const REVALIDATE_TOKEN = process.env.REVALIDATE_TOKEN ?? "e2e-revalidate-token";
+/** The local Supabase API (Auth). The anon key is read from the environment by the app itself. */
+export const SUPABASE_URL = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
 const BASE_URL = `http://localhost:${process.env.PORT || 3000}`;
 
 const migrations = path.join(__dirname, "..", "supabase", "migrations");
@@ -51,6 +53,15 @@ export async function resetDatabase() {
 export async function setProductStatus(slug: string, status: "available" | "sold-out" | "hidden") {
   await sql().unsafe(`update products set status = ${literal(status)} where slug = ${literal(slug)}`);
   await refreshStorefront();
+}
+
+/** Approve an address to sign in to Inventory, as an Admin adding it in the Supabase dashboard would. */
+export async function addAdmin(email: string) {
+  await sql().unsafe(`insert into admins (email) values (${literal(email)}) on conflict do nothing`);
+}
+
+export async function removeAdmin(email: string) {
+  await sql().unsafe(`delete from admins where email = ${literal(email)}`);
 }
 
 export async function closeDatabase() {
