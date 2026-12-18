@@ -1,6 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { cache } from "react";
 import { normaliseEmail } from "./admin-email";
 import { SIGN_IN_PATH } from "./admin-paths";
@@ -18,8 +19,15 @@ export async function isApprovedAdmin(email: string): Promise<boolean> {
  * The signed-in Admin, or null. This is the real gate: a session alone is not enough, the
  * session's verified email must also be in `admins`, so a session obtained by calling Supabase
  * directly gives no access. `getUser()` asks the auth server rather than trusting the cookie.
+ *
+ * `connection()` keeps the check out of prerendering and prefetching: with `partialPrefetching`
+ * Next.js renders an admin page's shell ahead of time with the session cookies, and Supabase then
+ * compares `Date.now()` with the token's expiry, which Next.js refuses while prerendering. The gate
+ * must run for a real request anyway; never cache it (not even with "use cache: private"), or an
+ * Admin removed from `admins` keeps access until that cache expires.
  */
 export const getAdmin = cache(async (): Promise<{ email: string } | null> => {
+  await connection();
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   const user = data.user;
