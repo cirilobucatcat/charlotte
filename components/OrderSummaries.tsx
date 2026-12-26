@@ -8,10 +8,11 @@ import { formatWindow } from "@/lib/schedule";
 
 export const FULFILMENT_LABELS = { collection: "Collection", delivery: "Delivery" } as const;
 
-/** The Orders list's address, keeping the stage filter and the chosen Order. */
-export function ordersHref(stage: OrderStage | null, number?: number) {
+/** The Orders list's address, keeping the stage filter, the search and the chosen Order. */
+export function ordersHref(stage: OrderStage | null, number?: number, search?: string) {
   const query = new URLSearchParams();
   if (stage) query.set("stage", stage);
+  if (search) query.set("q", search);
   if (number) query.set("order", String(number));
   return query.size > 0 ? `${ORDERS_PATH}?${query}` : ORDERS_PATH;
 }
@@ -33,11 +34,13 @@ export function OrderSummaries({
   orders,
   stage = null,
   selected,
+  search,
   label,
 }: {
   orders: OrderSummary[];
   stage?: OrderStage | null;
   selected?: number;
+  search?: string;
   label: string;
 }) {
   return (
@@ -52,7 +55,7 @@ export function OrderSummaries({
             <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
               <h3 className="font-serif text-[22px] leading-[1.05] font-normal break-words">
                 <Link
-                  href={ordersHref(stage, order.number)}
+                  href={ordersHref(stage, order.number, search)}
                   scroll={false}
                   aria-current={current ? "true" : undefined}
                   className={cn("transition-colors after:absolute after:inset-0 hover:text-rose", current && "text-rose")}

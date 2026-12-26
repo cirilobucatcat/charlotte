@@ -5,13 +5,14 @@ import { moveProductAction } from "@/app/admin/(frame)/inventory/actions";
 import { INVENTORY_PATH } from "@/lib/admin-paths";
 import { tintColor } from "@/lib/catalogue";
 import { cn } from "@/lib/cn";
-import { formatPrice } from "@/lib/format";
-import { STATUS_LABELS, type InventoryCategory, type InventoryProduct } from "@/lib/inventory";
+import { formatPrice, pluralize } from "@/lib/format";
+import { filterInventory, STATUS_LABELS, type InventoryCategory, type InventoryProduct } from "@/lib/inventory";
 import { ButtonLink } from "./Button";
 import { MoveButtons } from "./MoveButtons";
 import { ProductMedia } from "./ProductMedia";
 import { ProductThumb } from "./ProductThumb";
 import { StatusControl } from "./StatusControl";
+import { TextField } from "./TextField";
 
 /*
  * The Products list and the details of the chosen one. They sit in different columns of the frame,
@@ -62,13 +63,31 @@ function Price({ product }: { product: InventoryProduct }) {
   );
 }
 
-/** One section per Category, each Product a row. */
+/** A search box over one section per Category, each Product a row. */
 export function ProductList({ categories }: { categories: InventoryCategory[] }) {
+  const [query, setQuery] = useState("");
   if (categories.length === 0) return <p className="text-[15px] font-light text-muted">There are no Categories yet.</p>;
+
+  const searching = query.trim() !== "";
+  const shown = filterInventory(categories, query);
+  const found = shown.reduce((sum, category) => sum + category.products.length, 0);
 
   return (
     <div className="flex flex-col gap-12">
-      {categories.map((category) => (
+      <search className="flex max-w-[520px] flex-col">
+        <TextField
+          label="Search Products"
+          type="search"
+          autoComplete="off"
+          placeholder="Product name"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <p role="status" className={cn(searching && found === 0 ? "pt-5 text-[15px] font-light text-muted" : "sr-only")}>
+          {searching && (found === 0 ? `No Products match “${query.trim()}”.` : pluralize(found, "Product found", "Products found"))}
+        </p>
+      </search>
+      {shown.map((category) => (
         <section key={category.id} aria-labelledby={`category-${category.id}`} className="flex flex-col">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-5">
             <h2 id={`category-${category.id}`} className="font-serif text-[28px] leading-[1.05] font-normal">
@@ -89,6 +108,8 @@ export function ProductList({ categories }: { categories: InventoryCategory[] })
                   key={product.id}
                   product={product}
                   inHiddenCategory={category.hidden}
+                  // Moving is by one place among all the Category's Products, so not while some are out of view.
+                  movable={!searching}
                   isFirst={i === 0}
                   isLast={i === category.products.length - 1}
                 />
@@ -105,11 +126,13 @@ export function ProductList({ categories }: { categories: InventoryCategory[] })
 function ProductRow({
   product,
   inHiddenCategory,
+  movable,
   isFirst,
   isLast,
 }: {
   product: InventoryProduct;
   inHiddenCategory: boolean;
+  movable: boolean;
   isFirst: boolean;
   isLast: boolean;
 }) {
@@ -142,9 +165,11 @@ function ProductRow({
           {inHiddenCategory && <p className="text-[13px] font-light text-muted">In a hidden Category, so not in the shop</p>}
         </div>
       </div>
-      <div className="relative z-10">
-        <MoveButtons id={product.id} name={product.name} action={moveProductAction} isFirst={isFirst} isLast={isLast} />
-      </div>
+      {movable && (
+        <div className="relative z-10">
+          <MoveButtons id={product.id} name={product.name} action={moveProductAction} isFirst={isFirst} isLast={isLast} />
+        </div>
+      )}
     </li>
   );
 }

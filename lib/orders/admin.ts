@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, exists, gte, ne, sql, sum } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gte, ilike, ne, or, sql, sum, type SQL } from "drizzle-orm";
 import { db } from "../db/client";
 import { categories, orderLines, orders, products, sizes } from "../db/schema";
 import { STAGE_LABELS, canCancel, canMove, type OrderStage } from "../order-stages";
@@ -30,12 +30,31 @@ const summary = {
 
 const newest = [desc(orders.createdAt), desc(orders.number)];
 
-/** Every Order, newest first, or only those at one stage. */
-export async function listOrders(stage: OrderStage | null, limit?: number): Promise<OrderSummary[]> {
+/** An Order's number as an Admin might type it: "1002", "#1002" or "Order 1002". */
+const AS_NUMBER = /^(?:order\s*)?#?\s*(\d+)$/i;
+
+/** The Orders whose Customer name holds the search, or whose number it is. */
+function matching(search: string): SQL | undefined {
+  const text = search.trim();
+  if (!text) return undefined;
+  // "%" and "_" are wildcards to `like`, and a Customer's name may hold them.
+  const byName = ilike(orders.customerName, `%${text.replace(/[\\%_]/g, "\\$&")}%`);
+  const number = Number(AS_NUMBER.exec(text)?.[1]);
+  return isOrderNumber(number) ? or(byName, eq(orders.number, number)) : byName;
+}
+
+/** The column is a 32-bit integer: anything else is nobody's number. */
+const isOrderNumber = (number: number) => Number.isInteger(number) && number >= 1 && number <= 2147483647;
+
+/** Every Order, newest first, or only those at one stage and matching a search. */
+export async function listOrders(
+  stage: OrderStage | null,
+  { search = "", limit }: { search?: string; limit?: number } = {},
+): Promise<OrderSummary[]> {
   const query = db
     .select(summary)
     .from(orders)
-    .where(stage ? eq(orders.stage, stage) : undefined)
+    .where(and(stage ? eq(orders.stage, stage) : undefined, matching(search)))
     .orderBy(...newest);
   return limit ? query.limit(limit) : query;
 }
@@ -44,8 +63,7 @@ export type AdminOrder = PlacedOrder;
 
 /** One Order with its lines, by its number. */
 export async function getOrder(number: number): Promise<AdminOrder | null> {
-  // The column is a 32-bit integer: anything else is nobody's number.
-  if (!Number.isInteger(number) || number < 1 || number > 2147483647) return null;
+  if (!isOrderNumber(number)) return null;
   const [order] = await db.select().from(orders).where(eq(orders.number, number));
   if (!order) return null;
   const lines = await db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.position));
@@ -82,7 +100,7 @@ export async function getOverview(now: Date = new Date()): Promise<Overview> {
       .then((rows) => rows.map(({ id, name, status }) => ({ id, name, hidden: status === "hidden" })));
 
   const [recent, all, week, soldOut, samplePrice] = await Promise.all([
-    listOrders(null, 5),
+    listOrders(null, { limit: 5 }),
     salesSince(null),
     salesSince(new Date(now.getTime() - 7 * 86_400_000)),
     toSee(eq(products.status, "sold-out")),

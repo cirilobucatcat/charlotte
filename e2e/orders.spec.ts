@@ -116,6 +116,41 @@ test("the Orders list is newest first, filters by stage and shows an Order's det
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
 
+test("search finds an Order by its number or Customer name, within the chosen stage", async ({ page }, testInfo) => {
+  const number = await placePaidOrder("search");
+  await signInForTest(page, testInfo);
+  await openOrders(page);
+  const search = page.getByRole("searchbox", { name: "Search Orders" });
+  const rows = page.getByRole("list", { name: "Orders", exact: true }).getByRole("listitem");
+  const find = async (text: string) => {
+    await search.fill(text);
+    await press(page.getByRole("button", { name: "Search", exact: true }));
+  };
+
+  await find(String(number));
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(`Order ${number} · Sample Customer`);
+  await chooseOrder(page, "Sample Customer");
+  await expect(search).toHaveValue(String(number));
+
+  await find("robin");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(PREPARING);
+
+  // The stage filter keeps the search, and the two combine.
+  const filter = page.getByRole("navigation", { name: "Filter by Order stage" });
+  await press(filter.getByRole("link", { name: "Completed" }));
+  await expect(page.getByText("No Orders that are Completed match “robin”.")).toBeVisible();
+  await find("jamie");
+  await expect(rows).toHaveCount(1);
+  await expect(filter.getByRole("link", { name: "Completed" })).toHaveAttribute("aria-current", "true");
+
+  await press(page.getByRole("link", { name: "Clear search" }));
+  await expect(search).toHaveValue("");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(COMPLETED);
+});
+
 test("an Order moves from New to Completed, and then offers no Cancel", async ({ page }, testInfo) => {
   await signInForTest(page, testInfo);
   await openOrders(page);

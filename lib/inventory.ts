@@ -4,6 +4,7 @@
  */
 
 import { STATUSES, type Status } from "./catalogue";
+import { matchesQuery } from "./search";
 
 export const STATUS_LABELS: Record<Status, string> = {
   available: "Available",
@@ -84,4 +85,12 @@ export function groupInventory(
           };
         }),
     }));
+}
+
+/** The Categories with only the Products whose name matches; an empty search keeps everything. */
+export function filterInventory(categories: InventoryCategory[], query: string): InventoryCategory[] {
+  if (!query.trim()) return categories;
+  return categories
+    .map((category) => ({ ...category, products: category.products.filter((p) => matchesQuery(p.name, query)) }))
+    .filter((category) => category.products.length > 0);
 }

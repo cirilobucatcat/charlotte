@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { saveProductForm } from "@/app/admin/(frame)/inventory/actions";
-import { STATUSES, TAGS, TINTS, tintColor, type Status, type TagId, type TintKey } from "@/lib/catalogue";
+import { STATUSES, TAGS, TINTS, tintColor, type Status, type TintKey, TAG_LABELS } from "@/lib/catalogue";
 import { STATUS_LABELS } from "@/lib/inventory";
 import { NO_IMAGE_MESSAGE, PHOTO_RULES, canLeaveHidden as productCanLeaveHidden, type PhotoView } from "@/lib/photos";
 import {
@@ -25,13 +25,6 @@ import { Eyebrow } from "./Eyebrow";
 import { CheckboxField, ChipInput, FieldError, SelectField, SwitchField, TextAreaField } from "./FormFields";
 import { SegmentedControl } from "./SegmentedControl";
 import { TextField } from "./TextField";
-
-const TAG_LABELS: Record<TagId, string> = {
-  birthdays: "Birthdays",
-  weddings: "Weddings",
-  eggless: "Eggless",
-  "gift-boxes": "Gift boxes",
-};
 
 const TINT_LABELS: Record<TintKey, string> = {
   strawberry: "Strawberry",
@@ -267,7 +260,7 @@ export function ProductEditForm({
           value={values.ingredients}
           onChange={(e) => set("ingredients", e.target.value)}
           error={error("ingredients")}
-          hint="Leave this empty to show the placeholder on the Product page."
+          hint="Leave this empty and the Product page says that no list has been written."
         />
         <TextField
           id={id("badge")}
