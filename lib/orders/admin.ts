@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, exists, gte, ne, sql, sum } from "drizzle-orm";
 import { db } from "../db/client";
-import { orderLines, orders, products, sizes } from "../db/schema";
+import { categories, orderLines, orders, products, sizes } from "../db/schema";
 import { STAGE_LABELS, canCancel, canMove, type OrderStage } from "../order-stages";
 import type { PaymentGateway } from "../payments/gateway";
 import type { PlacedOrder } from "./checkout";
@@ -75,8 +75,10 @@ export async function getOverview(now: Date = new Date()): Promise<Overview> {
     db
       .select({ id: products.id, name: products.name, status: products.status })
       .from(products)
+      .innerJoin(categories, eq(categories.id, products.categoryId))
       .where(where)
-      .orderBy(asc(products.categoryId), asc(products.position))
+      // The order the Products list shows them in.
+      .orderBy(asc(categories.position), asc(products.position))
       .then((rows) => rows.map(({ id, name, status }) => ({ id, name, hidden: status === "hidden" })));
 
   const [recent, all, week, soldOut, samplePrice] = await Promise.all([
@@ -170,8 +172,8 @@ export async function cancelOrder(id: string, gateway: PaymentGateway | null): P
     const order = await lock(tx, id);
     if (!order) return { error: MISSING };
     if (order.stage === "cancelled") return {};
-    // Another press may have been refused while this one waited: the marker goes back first.
-    if (!order.refundRequestedAt) await tx.update(orders).set({ refundRequestedAt: new Date() }).where(eq(orders.id, id));
+    // Another press was refused while this one waited. Never ask Stripe without the saved marker.
+    if (!order.refundRequestedAt) return { error: NOT_REFUNDED };
 
     let outcome;
     try {
