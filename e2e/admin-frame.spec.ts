@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeDatabase, resetDatabase } from "./db";
-import { card, midnight, petits, press, strawberry } from "./helpers";
+import { card, hydrated, midnight, petits, press, strawberry } from "./helpers";
 import {
   chooseProduct,
   chooseStatus,
@@ -89,7 +89,11 @@ test("on a phone: the menu, another section, and saving a Product without sidewa
 
   await openSection(page, "Products", isMobile);
   await expect(page.getByRole("heading", { level: 1, name: "Your Products" })).toBeVisible();
-  await openEditor(page, petits.name);
+  // Stay in the app from here, as a person would: choose the Product, then edit it.
+  await chooseProduct(page, petits.name);
+  await productDetails(page).getByRole("link", { name: "Edit Product" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: petits.name })).toBeVisible();
+  await hydrated(page.getByRole("button", { name: "Save changes" }));
   await page.getByLabel("Notes", { exact: true }).fill("Rose · pistachio · cream");
   await saveChanges(page);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
