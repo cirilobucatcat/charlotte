@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useLayoutEffect, useState, useTransition } from "react";
 import { advanceOrderAction, cancelOrderAction } from "@/app/admin/(frame)/orders/actions";
 import { STAGE_LABELS, canCancel, nextStage, type OrderStage } from "@/lib/order-stages";
 import { Button } from "./Button";
@@ -36,6 +36,16 @@ export function OrderActions({
 
   const next = refundStarted ? null : nextStage(stage);
 
+  // Pages stay mounted but hidden (<Activity>): come back without an old question or message.
+  useLayoutEffect(
+    () => () => {
+      setConfirming(false);
+      setError(undefined);
+      setNotice(undefined);
+    },
+    [],
+  );
+
   function run(to: OrderStage) {
     setError(undefined);
     setNotice(undefined);
@@ -55,7 +65,8 @@ export function OrderActions({
     <div className="flex flex-col gap-3">
       {refundStarted && canCancel(stage) && (
         <p className="text-[13px] font-light text-muted">
-          A refund was started and not confirmed. Cancel the Order to finish: it will not be refunded twice.
+          A refund was started and has not been confirmed: it may still be processing. Cancel the Order again later to finish;
+          it will not be refunded twice.
         </p>
       )}
       {next && !confirming && (

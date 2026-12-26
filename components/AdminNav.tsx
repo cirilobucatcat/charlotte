@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { ADMIN_SECTIONS, currentSection, type AdminSection } from "@/lib/admin-paths";
 import { cn } from "@/lib/cn";
 import { CloseIcon, MenuIcon } from "./icons";
@@ -49,6 +49,12 @@ export function AdminMenu() {
   const current = currentSection(usePathname());
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
+
+  // Pages stay mounted but hidden (<Activity>): an open menu must not be there on the way back.
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    return () => element?.close();
+  }, []);
 
   return (
     <>

@@ -19,8 +19,20 @@ An Order goes New → Preparing → Ready → Completed; before Completed it can
 Cancelling refunds the whole test payment. The database and Stripe cannot change together, so:
 
 1. `orders.refund_requested_at` is saved first. While it is set and the Order is not Cancelled, it can only be Cancelled.
-2. With the Order's row locked (a second cancel waits, then finds it done), Stripe is asked for the refunds it already has for the payment, and creates one only if they do not cover it. A `pending` refund counts.
-3. Refunded: the Order is Cancelled. Refused (Stripe has no refund and will not make one, or there are no keys): the marker is cleared, the Order stays as it was and the page says so. No answer (lost connection, server error): the marker stays, and cancelling again finishes the job without a second refund.
+2. With the Order's row locked (a second cancel waits, then finds it done), Stripe is asked for the refunds it already has for the payment, and creates one only if they do not cover it.
+3. What happens next depends on the refund's [status](https://docs.stripe.com/refunds). Only `succeeded` makes the Order Cancelled.
+
+| Outcome | Order | The page says | Trying again |
+| --- | --- | --- | --- |
+| `succeeded` | Cancelled | it is Cancelled | |
+| `pending` or `requires_action` | keeps its stage, locked to Cancel | the refund is still being processed; try again later | finds the same refund, never makes another |
+| `failed` or `canceled` | keeps its stage, unlocked | the refund failed | makes a new refund |
+| Stripe refuses to make one, or there are no keys | keeps its stage, unlocked | the payment could not be refunded | asks again |
+| no answer (lost connection, server error) | keeps its stage, locked to Cancel | the refund could not be confirmed | finishes without a second refund |
+
+Stripe holds a card refund as `pending` when the account balance does not cover it, and fails it if that lasts 45 days. Nothing here watches for that: an Admin presses Cancel again to find out.
+
+A refund can also fail **after** reporting `succeeded` (rare; the bank returns the money to Stripe). The Order is already Cancelled by then and the shop does not listen for `refund.failed`, so this shows only in Stripe's dashboard. To try these: `4000 0000 0000 7726` refunds as `pending`, then succeeds; `4000 0000 0000 5126` succeeds, then fails.
 
 No idempotency key of our own is sent with a refund: Stripe replays the first result kept under a key for 24 hours, errors included. The look-up in step 2 and Stripe's own limit (never more refunded than paid) are what prevent a second refund. A refund made in Stripe's dashboard does not change the Order here; cancel it in the admin too.
 

@@ -31,20 +31,35 @@ describe("refunding a payment through Stripe", () => {
     expect(fake.created).toEqual([{ payment_intent: "pi_1" }]);
   });
 
-  it.each(["succeeded", "pending"])("does not refund again when Stripe already has a %s refund", async (status) => {
-    const fake = refunds([{ status, amount: 5200 }]);
+  it("does not refund again when Stripe already has a succeeded refund", async () => {
+    const fake = refunds([{ status: "succeeded", amount: 5200 }]);
     expect(await refundThroughStripe(fake.api, input)).toBe("refunded");
     expect(fake.created).toEqual([]);
   });
 
-  it("tries again after a refund that failed", async () => {
-    const fake = refunds([{ status: "failed", amount: 5200 }]);
+  it.each(["pending", "requires_action"])("is not refunded while the refund is %s, and asks for no second one", async (status) => {
+    const fake = refunds([], () => status);
+    expect(await refundThroughStripe(fake.api, input)).toBe("pending");
+    expect(await refundThroughStripe(fake.api, { ...input, resume: true })).toBe("pending");
+    expect(fake.created).toHaveLength(1);
+  });
+
+  it.each(["failed", "canceled"])("says the refund being waited for %s, and only the next try asks again", async (status) => {
+    const fake = refunds([{ status, amount: 5200 }]);
+    expect(await refundThroughStripe(fake.api, { ...input, resume: true })).toBe("failed");
+    expect(fake.created).toEqual([]);
     expect(await refundThroughStripe(fake.api, input)).toBe("refunded");
     expect(fake.created).toHaveLength(1);
   });
 
-  it("says refused when the new refund itself fails", async () => {
-    expect(await refundThroughStripe(refunds([], () => "failed").api, input)).toBe("refused");
+  it("asks again when a resumed attempt finds no refund at all", async () => {
+    const fake = refunds();
+    expect(await refundThroughStripe(fake.api, { ...input, resume: true })).toBe("refunded");
+    expect(fake.created).toHaveLength(1);
+  });
+
+  it("says failed when the new refund itself fails", async () => {
+    expect(await refundThroughStripe(refunds([], () => "failed").api, input)).toBe("failed");
   });
 
   it("says refused when Stripe rejects the refund and holds none", async () => {

@@ -15,16 +15,22 @@ export type Payment = {
   clientSecret: string | null;
 };
 
-/** "refused": the provider holds no refund for this payment and would not make one. */
-export type RefundOutcome = "refunded" | "refused";
+/**
+ * Only "refunded" means the money has gone back. "pending": a refund exists and may still succeed or
+ * fail. "failed": the refund failed or was cancelled, and asking again makes a new one. "refused":
+ * the provider holds no refund for this payment and would not make one.
+ */
+export type RefundOutcome = "refunded" | "pending" | "failed" | "refused";
 
 export type PaymentGateway = {
   /** Safe to repeat for one `checkoutId`: the provider returns the payment it already made. */
   createPayment(input: { amountCents: number; currency: string; checkoutId: string }): Promise<Payment>;
   retrievePayment(id: string): Promise<Payment>;
   /**
-   * Gives back the whole payment. Safe to repeat: a payment already refunded is "refunded" again,
-   * with no second refund. Throws when the outcome is unknown (a lost connection, a server error).
+   * Gives back the whole payment. Safe to repeat: a refund already made or under way is found, with
+   * no second one. `resume` says an earlier try was left unfinished, so that a refund which has since
+   * failed is reported before another is made. Throws when the outcome is unknown (a lost
+   * connection, a server error).
    */
-  refundPayment(input: { paymentIntentId: string; amountCents: number }): Promise<RefundOutcome>;
+  refundPayment(input: { paymentIntentId: string; amountCents: number; resume?: boolean }): Promise<RefundOutcome>;
 };
