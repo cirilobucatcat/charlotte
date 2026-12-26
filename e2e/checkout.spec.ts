@@ -77,6 +77,21 @@ test("without Stripe test keys, checkout says it is unavailable and keeps the Ba
   await expect(headerBag(page, 1)).toBeVisible();
 });
 
+test("pages that stream in late load without errors when the Bag has something in it", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`/shop/${strawberry.slug}`);
+  await press(addToBagButton(page));
+  await expect(headerBag(page, 1)).toBeVisible();
+
+  for (const path of ["/checkout", `/order/${"x".repeat(43)}`]) {
+    await page.goto(path);
+    await expect(headerBag(page, 1)).toBeVisible();
+    await page.waitForLoadState("networkidle");
+  }
+  expect(errors).toEqual([]);
+});
+
 test.describe("The confirmation page", () => {
   test("shows the Order, and takes what was bought out of the Bag once", async ({ page }) => {
     const token = randomBytes(32).toString("base64url");

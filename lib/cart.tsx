@@ -117,9 +117,19 @@ type CartValue = BagState &
     hydrated: boolean;
   };
 
-const CartContext = createContext<CartValue | null>(null);
+const CartContext = createContext(false);
 
 export function CartProvider({ children }: { children: ReactNode }) {
+  return <CartContext value>{children}</CartContext>;
+}
+
+/**
+ * The Bag, for one component. Each consumer reads the store itself rather than taking a value from
+ * context: a part of the page that streams in late (a Suspense boundary) must hydrate against the
+ * server's empty Bag, even though the rest of the page already shows the stored one.
+ */
+export function useCart(): CartValue {
+  if (!use(CartContext)) throw new Error("useCart must be used inside <CartProvider>");
   const cart = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const hydrated = useSyncExternalStore(
     subscribeNever,
@@ -127,16 +137,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     () => false,
   );
 
-  const value = useMemo<CartValue>(() => {
+  return useMemo<CartValue>(() => {
     const count = cart.items.reduce((sum, i) => sum + i.qty, 0);
     return { ...cart, ...actions, count, hydrated };
   }, [cart, hydrated]);
-
-  return <CartContext value={value}>{children}</CartContext>;
-}
-
-export function useCart() {
-  const cart = use(CartContext);
-  if (!cart) throw new Error("useCart must be used inside <CartProvider>");
-  return cart;
 }
