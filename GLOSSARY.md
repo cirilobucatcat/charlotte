@@ -1,6 +1,6 @@
 # Charlotte
 
-A pâtisserie's storefront and the Inventory its Admins use to manage what it sells.
+A concept pâtisserie: a storefront anyone can try, and the private admin its Admins use to run it.
 
 ## Catalogue
 
@@ -46,14 +46,22 @@ _Avoid_: background, colour
 **Sample price**:
 A price that came with the starting Products and hasn't yet been confirmed as real.
 
-## Inventory
+## Charlotte's admin
+
+**Charlotte's admin**:
+The private area only Admins can open, made up of the Overview, Orders and Inventory. Say the full name for the area; "Admin" alone is a person.
+_Avoid_: admin panel, dashboard, back office
+
+**Overview**:
+The first screen of Charlotte's admin: recent Orders, sales totals and Products that need attention.
+_Avoid_: dashboard, home
 
 **Inventory**:
-The private area where Admins manage Products and Categories. It manages what is offered, not how many are left.
-_Avoid_: admin panel, dashboard, back office, stock
+The part of Charlotte's admin where Admins manage Products and Categories. It manages what is offered, not how many are left.
+_Avoid_: stock, catalogue manager
 
 **Admin**:
-A person approved to sign in to Inventory. Every Admin can do everything.
+A person approved to sign in to Charlotte's admin. Every Admin can do everything.
 _Avoid_: staff, user, owner
 
 **Status**:
@@ -88,3 +96,47 @@ _Avoid_: expired line, invalid line
 **Message**:
 The personal message a customer asks for on a Product, offered only on Products that allow one.
 _Avoid_: inscription, note
+
+## Orders
+
+**Customer**:
+A person buying from the shop. Customers have no account; an Order holds their contact details.
+_Avoid_: client, guest, user
+
+**Order**:
+What a Customer bought and paid for in one checkout, with one Fulfilment, one date and one Time window. It keeps the names, Options and prices as they were when it was paid, whatever happens to the Products later.
+_Avoid_: purchase, transaction, sale
+
+**Order line**:
+One Product in an Order with its Size, Options, Message, quantity and the price paid. Unlike a Bag line, it never changes.
+_Avoid_: line item, order item
+
+**Fulfilment**:
+How a Customer receives an Order: Collection or Delivery.
+_Avoid_: shipping, pickup
+
+**Time window**:
+The two-hour period on the Order's date when it is collected or delivered.
+_Avoid_: slot, appointment
+
+**Order stage**:
+How far along an Order is: New, Preparing, Ready, Completed or Cancelled. Not to be confused with a Product's Status.
+_Avoid_: order status, state
+
+**New**:
+The Order stage of an Order that is paid and not yet started. An unpaid checkout is not an Order.
+_Avoid_: pending, open
+
+**Preparing**:
+The Order stage of an Order the kitchen is working on.
+
+**Ready**:
+The Order stage of an Order waiting to be collected or delivered.
+
+**Completed**:
+The Order stage of an Order the Customer has received. It can no longer be Cancelled.
+_Avoid_: closed, done, fulfilled
+
+**Cancelled**:
+The Order stage of an Order that was stopped and its payment refunded.
+_Avoid_: deleted, void
