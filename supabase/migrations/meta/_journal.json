@@ -50,6 +50,20 @@
       "when": 1798273799160,
       "tag": "20261226082959_order_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798275616279,
+      "tag": "20261226090016_order_refunds",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798275618571,
+      "tag": "20261226090018_sample_orders",
+      "breakpoints": true
     }
   ]
 }

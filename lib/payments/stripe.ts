@@ -2,11 +2,12 @@ import "server-only";
 import Stripe from "stripe";
 import { stripeKeys } from "../stripe-keys";
 import type { Payment, PaymentGateway } from "./gateway";
+import { refundThroughStripe } from "./refund";
 
 /** A Stripe client, or null when there are no test keys. A live key never gets this far. */
 export function stripeClient(): Stripe | null {
   const keys = stripeKeys();
-  return keys.ok ? new Stripe(keys.secretKey) : null;
+  return keys.ok ? new Stripe(keys.secretKey, { timeout: 10_000, maxNetworkRetries: 2 }) : null;
 }
 
 const toPayment = (intent: Stripe.PaymentIntent): Payment => ({
@@ -41,6 +42,9 @@ export function stripeGateway(): PaymentGateway | null {
     },
     async retrievePayment(id) {
       return toPayment(await stripe.paymentIntents.retrieve(id));
+    },
+    async refundPayment(input) {
+      return refundThroughStripe(stripe.refunds, input);
     },
   };
 }

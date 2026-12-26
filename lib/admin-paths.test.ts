@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentSection } from "./admin-paths";
+import { ADMIN_SECTIONS, currentSection } from "./admin-paths";
 
 describe("currentSection", () => {
   it("marks Products on the list, a Product's edit page and the new Product page", () => {
@@ -9,6 +9,13 @@ describe("currentSection", () => {
   });
   it("marks Categories on its own screen, not Products", () => {
     expect(currentSection("/admin/inventory/categories")).toBe("Categories");
+  });
+  it("marks the Overview on /admin only, not on everything under it", () => {
+    expect(currentSection("/admin")).toBe("Overview");
+    expect(currentSection("/admin/orders")).toBe("Orders");
+  });
+  it("lists the sections in navigation order", () => {
+    expect(ADMIN_SECTIONS.map((s) => s.label)).toEqual(["Overview", "Orders", "Products", "Categories"]);
   });
   it("marks nothing elsewhere", () => {
     expect(currentSection("/admin/sign-in")).toBeNull();

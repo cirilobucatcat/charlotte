@@ -154,6 +154,11 @@ export const orders = pgTable(
     deliveryFeeCents: integer("delivery_fee_cents").notNull(),
     totalCents: integer("total_cents").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * Set before Stripe is asked to refund, and cleared if Stripe refuses. While it is set and the
+     * Order is not Cancelled, the money may already be back, so it can only be Cancelled.
+     */
+    refundRequestedAt: timestamp("refund_requested_at", { withTimezone: true }),
   },
   (t) => [
     index("orders_created_at_idx").on(t.createdAt),
