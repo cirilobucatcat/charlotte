@@ -137,6 +137,7 @@ export function toBagProduct(product: CatalogueProduct): BagProduct {
     slug: product.slug,
     name: product.name,
     soldOut: product.status === "sold-out",
+    allowsMessage: product.allowsMessage,
     sizes: product.sizes.map(({ id, label, detail, priceCents }) => ({ id, label, detail, priceCents })),
     choiceGroups: product.choiceGroups.map((g) => ({
       id: g.id,

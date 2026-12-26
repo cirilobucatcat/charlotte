@@ -66,6 +66,11 @@ export function priceCheckout(sent: CheckoutLine[], catalogue: BagCatalogue, ful
       );
       return;
     }
+    // A Message the Product no longer takes is neither charged for nor silently left off.
+    if (asked.message.trim() && !product.allowsMessage) {
+      changes.push(`${product.name} no longer takes a Message. Remove it from your bag and add it again without one.`);
+      return;
+    }
     lines.push({
       slug: product.slug,
       productName: product.name,

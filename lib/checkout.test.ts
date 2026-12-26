@@ -16,6 +16,7 @@ const catalogue: BagCatalogue = [
     slug: "strawberry-charlotte",
     name: "Strawberry Charlotte",
     soldOut: false,
+    allowsMessage: true,
     sizes: [{ id: "s-8", label: "8″", detail: "Serves 10–12", priceCents: 6400 }],
     choiceGroups: [{ id: "g-sponge", name: "Sponge", options: [{ id: "o-dark", name: "Dark chocolate" }] }],
   },
@@ -23,6 +24,7 @@ const catalogue: BagCatalogue = [
     slug: "rose-pistachio-petits",
     name: "Rose Pistachio Petits",
     soldOut: false,
+    allowsMessage: false,
     sizes: [{ id: "s-box", label: "Box of six", detail: "Six petits gâteaux", priceCents: 2850 }],
     choiceGroups: [],
   },
@@ -100,6 +102,17 @@ describe("priceCheckout", () => {
       changes: ["Strawberry Charlotte (8″) is now $64, not $60."],
     });
     expect(priceCheckout([{ ...box, seenUnitPriceCents: 1 }], catalogue, "collection")).toMatchObject({ ok: false });
+  });
+
+  it("stops for a Message on a Product that no longer takes one, rather than charging for it or dropping it", () => {
+    const plain = catalogue.map((p) => ({ ...p, allowsMessage: false }));
+    expect(priceCheckout([cake], plain, "collection")).toEqual({
+      ok: false,
+      changes: [
+        "Strawberry Charlotte no longer takes a Message. Remove it from your bag and add it again without one.",
+      ],
+    });
+    expect(priceCheckout([{ ...cake, message: "  " }], plain, "collection")).toMatchObject({ ok: true });
   });
 
   it("stops when a Product is sold out or gone", () => {

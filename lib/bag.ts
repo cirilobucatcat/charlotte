@@ -48,6 +48,26 @@ export function addLine(items: BagLine[], item: NewBagLine): BagLine[] {
     : [...items, { ...item, message: item.message.trim(), id, qty: clampQty(item.qty) }];
 }
 
+/**
+ * Join stored lines that are now the same line, keeping every item: what will not fit in one line of
+ * `MAX_QTY` goes into further lines after it, each with an id of its own. (A newline is in no
+ * Message, so no other line can have that id.)
+ */
+function mergeStored(stored: BagLine[]): BagLine[] {
+  const merged = new Map<string, BagLine>();
+  for (const line of stored) {
+    const qty = (merged.get(line.id)?.qty ?? 0) + line.qty;
+    merged.set(line.id, { ...(merged.get(line.id) ?? line), qty });
+  }
+  return [...merged.values()].flatMap((line) =>
+    Array.from({ length: Math.ceil(line.qty / MAX_QTY) }, (_, i) => ({
+      ...line,
+      id: i === 0 ? line.id : `${line.id}\n${i + 1}`,
+      qty: Math.min(MAX_QTY, line.qty - i * MAX_QTY),
+    })),
+  );
+}
+
 /** Everything the Bag keeps on the device. The date and Time window are for the whole Order. */
 export type BagState = {
   items: BagLine[];
@@ -102,13 +122,9 @@ export function parseStoredBag(raw: string | null): BagState {
   if (!raw) return EMPTY_BAG;
   try {
     const data = JSON.parse(raw) as Record<string, unknown>;
-    let items: BagLine[] = [];
-    for (const stored of Array.isArray(data.items) ? data.items : []) {
-      const line = toLine(stored);
-      if (line) items = addLine(items, line); // lines that now share an id merge
-    }
+    const stored: unknown[] = Array.isArray(data.items) ? data.items : [];
     return {
-      items,
+      items: mergeStored(stored.map(toLine).filter((line) => line !== null)),
       mode: data.mode === "delivery" ? "delivery" : "collection",
       date: typeof data.date === "string" ? data.date : "",
       window: isTimeWindow(data.window) ? data.window : null,
@@ -123,6 +139,7 @@ export type BagProduct = {
   slug: string;
   name: string;
   soldOut: boolean;
+  allowsMessage: boolean;
   sizes: { id: string; label: string; detail: string; priceCents: number }[];
   choiceGroups: { id: string; name: string; options: { id: string; name: string }[] }[];
 };
