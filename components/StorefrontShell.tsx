@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { ConceptNotice } from "@/components/ConceptNotice";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -25,7 +25,10 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
         <Header />
         <main id="main">{children}</main>
         <Footer />
-        <MobileTabBar />
+        {/* It reads the pathname, which a route with an unknown param (an Order's) has only at request time. */}
+        <Suspense fallback={null}>
+          <MobileTabBar />
+        </Suspense>
       </div>
     </CartProvider>
   );
