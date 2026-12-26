@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addAdmin, closeDatabase, productStatus, removeAdmin, resetDatabase } from "./db";
+import { addAdmin, closeDatabase, productStatus, removeAdmin, resetDatabase, setProductStatus } from "./db";
 import {
   addToBagButton,
   bagLine,
@@ -13,6 +13,7 @@ import {
   quickAdd,
   strawberry,
   summary,
+  hydrated,
 } from "./helpers";
 import { chooseProduct, chooseStatus, inventoryRow, signInForTest, statusControl } from "./inventory";
 
@@ -30,6 +31,27 @@ test.afterAll(async () => {
 
 /** Wait for the storefront page's link prefetches, so none is still rebuilding a page when its data changes. */
 const settle = (page: import("@playwright/test").Page) => page.waitForLoadState("networkidle");
+
+test.describe("Searching Products", () => {
+  test("narrows the list as the Admin types, Hidden Products included", async ({ page }, testInfo) => {
+    await setProductStatus(midnight.slug, "hidden");
+    await signInForTest(page, testInfo);
+    const search = page.getByRole("searchbox", { name: "Search Products" });
+    await hydrated(search);
+    const products = page.getByRole("main").getByRole("heading", { level: 3 });
+
+    await search.pressSequentially("midni");
+    await expect(products).toHaveText([midnight.name]);
+    await expect(page.getByRole("button", { name: /^Move/ })).toHaveCount(0);
+    await chooseProduct(page, midnight.name);
+
+    await search.fill("bicycle");
+    await expect(page.getByRole("status").filter({ hasText: "No Products match “bicycle”." })).toBeVisible();
+
+    await search.fill("");
+    await expect(products).toHaveCount(4);
+  });
+});
 
 test.describe("The Inventory list", () => {
   test("shows both Categories and all four Products in order, with prices and Statuses", async ({ page }, testInfo) => {

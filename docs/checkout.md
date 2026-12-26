@@ -40,6 +40,6 @@ Sample Orders are made up, have no payment, and cancelling one never calls Strip
 3. **Vercel:** add the same two variables to Production and Preview, then redeploy.
 4. **Webhook (recommended, makes the Order if the Customer closes the tab just after paying):** in Stripe, add an endpoint `https://<your site>/api/stripe/webhook` for the event `payment_intent.succeeded`, and set its signing secret (`whsec_…`) as `STRIPE_WEBHOOK_SECRET` in Vercel. Without the variable the address answers 404. Locally: `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
 5. **CI:** in GitHub, add the Actions secrets `STRIPE_TEST_SECRET_KEY` and `STRIPE_TEST_PUBLISHABLE_KEY`.
-6. **Database:** `supabase db push` to the hosted projects. That creates the tables and schedules the daily job; no variable or secret is needed for it.
+6. **Database:** `supabase db push --remote` to the hosted projects (without `--remote` it works on the local database). That creates the tables and schedules the daily job; no variable or secret is needed for it.
 7. **Check the daily job:** in the Supabase dashboard, Integrations → Cron should list `delete-old-orders` (daily at 19:00 UTC, 03:00 in Manila) and `refresh-sample-orders` (19:05 UTC). It deletes visitors' Orders older than 30 days and unpaid checkouts older than 3 days.
 8. **Try it** on the live site with `4242 4242 4242 4242`, any future date and any CVC, and see the payment in Stripe's test dashboard.

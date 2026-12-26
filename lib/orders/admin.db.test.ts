@@ -208,6 +208,26 @@ describe("reading Orders", () => {
     expect((await listOrders("ready")).map((o) => o.customerName)).toEqual(["Newer"]);
   });
 
+  it("finds them by number or Customer name, within a stage", async () => {
+    const { number } = await place({ customerName: "Avery Sample" });
+    await place({ customerName: "Robin Placeholder", stage: "ready" });
+    await place({ customerName: "Sam_100% Sample", stage: "ready" });
+    const found = async (search: string, stage: "ready" | null = null) =>
+      (await listOrders(stage, { search })).map((o) => o.customerName).sort();
+
+    expect(await found(String(number))).toEqual(["Avery Sample"]);
+    expect(await found(` #${number} `)).toEqual(["Avery Sample"]);
+    expect(await found(`Order ${number}`)).toEqual(["Avery Sample"]);
+    expect(await found("sample")).toEqual(["Avery Sample", "Sam_100% Sample"]);
+    expect(await found("sample", "ready")).toEqual(["Sam_100% Sample"]);
+    expect(await found(String(number), "ready")).toEqual([]);
+    // Typed characters are themselves, not wildcards.
+    expect(await found("%")).toEqual(["Sam_100% Sample"]);
+    expect(await found("_")).toEqual(["Sam_100% Sample"]);
+    expect(await found("99999999999")).toEqual([]);
+    expect(await found("  ")).toHaveLength(3);
+  });
+
   it("gives one Order with its lines by its number", async () => {
     const { number } = await place();
     expect(await getOrder(number)).toMatchObject({ number, lines: [{ productName: "Midnight Chocolate" }] });

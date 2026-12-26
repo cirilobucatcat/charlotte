@@ -9,6 +9,7 @@ import { TextLink } from "@/components/TextLink";
 import { getArtwork } from "@/lib/artwork";
 import { relatedProducts, tintColor } from "@/lib/catalogue";
 import { getCatalogue, getProduct, getVisibleSlugs } from "@/lib/catalogue-data";
+import { DELIVERY_FEE, LEAD_TIME, OPENING_HOURS } from "@/lib/shop-details";
 
 // Product pages are fully static. An unknown slug then waits for its render
 // instead of streaming the App Shell, so notFound() returns a real 404.
@@ -78,7 +79,12 @@ export default async function ProductPage({ params }: PageProps<"/shop/[slug]">)
               {
                 title: "Ingredients & allergens",
                 open: true,
-                body: product.ingredients.trim() || "[List ingredients and allergens here.]",
+                body: (
+                  <>
+                    {product.ingredients.trim() || "No ingredient list has been written for this one."} Charlotte is a
+                    concept shop, so this is not allergy advice.
+                  </>
+                ),
               },
               {
                 title: "Storage & serving",
@@ -86,7 +92,7 @@ export default async function ProductPage({ params }: PageProps<"/shop/[slug]">)
               },
               {
                 title: "Delivery & collection",
-                body: "[Delivery areas, ordering lead time and collection hours.]",
+                body: `${OPENING_HOURS}, in two-hour windows. Choose a date at least ${LEAD_TIME} ahead. Collection is complimentary and delivery is ${DELIVERY_FEE}. No real orders: nothing is baked or sent.`,
               },
             ]}
           />

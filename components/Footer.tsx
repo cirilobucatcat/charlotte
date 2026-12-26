@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OPENING_HOURS, SHOP_ADDRESS, SHOP_EMAIL } from "@/lib/shop-details";
 
 const shopLinks = [
   { href: "/#shop", label: "Signature cakes" },
@@ -7,8 +8,12 @@ const shopLinks = [
   { href: "/#atelier", label: "Custom orders" },
 ];
 
-// Placeholder destinations until these pages exist.
-const careLinks = ["Delivery & collection", "Allergens", "FAQ", "Contact"];
+const careLinks = [
+  { href: "/care/delivery", label: "Delivery & collection" },
+  { href: "/care/allergens", label: "Allergens" },
+  { href: "/care/faq", label: "FAQ" },
+  { href: "/care/contact", label: "Contact" },
+];
 
 const columnHeading = "mb-1.5 text-xs font-medium uppercase tracking-[0.2em] text-on-dark-muted";
 const footerLink = "text-on-dark transition-colors hover:text-pink";
@@ -34,24 +39,23 @@ export function Footer() {
 
         <nav aria-label="Care" className="flex flex-col gap-3 text-sm font-light">
           <h2 className={columnHeading}>Care</h2>
-          {careLinks.map((label) => (
-            <a key={label} href="#" className={footerLink}>
-              {label}
-            </a>
+          {careLinks.map((link) => (
+            <Link key={link.href} href={link.href} className={footerLink}>
+              {link.label}
+            </Link>
           ))}
         </nav>
 
         <div className="flex flex-col gap-3 text-sm font-light">
           <h2 className={columnHeading}>Visit</h2>
-          <span>[Shop address]</span>
-          <span>[Opening hours]</span>
-          <span>[Phone · email]</span>
+          <span>{SHOP_ADDRESS} (made up)</span>
+          <span>{OPENING_HOURS}</span>
+          <span>No phone · {SHOP_EMAIL}</span>
         </div>
       </div>
 
       <div className="shell flex flex-wrap justify-between gap-3 pt-14 text-xs uppercase tracking-[0.12em] text-on-dark-muted">
         <span>© 2026 Charlotte Pâtisserie</span>
-        <span>Privacy · Terms</span>
       </div>
 
       <div

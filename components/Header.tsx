@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { AccountIcon, SearchIcon } from "./icons";
 import { BagLink } from "./BagLink";
 import { MobileMenu } from "./MobileMenu";
+import { SearchButton } from "./SearchDialog";
 
 export const navLinks = [
   { href: "/#shop", label: "Shop" },
@@ -36,21 +36,7 @@ export function Header() {
         </Link>
 
         <div className="flex items-center justify-end gap-1">
-          {/* Search and account are placeholders until those features exist. */}
-          <button
-            type="button"
-            aria-label="Search"
-            className="hidden size-11 cursor-pointer items-center justify-center transition-colors hover:text-rose md:flex"
-          >
-            <SearchIcon />
-          </button>
-          <button
-            type="button"
-            aria-label="Account"
-            className="hidden size-11 cursor-pointer items-center justify-center transition-colors hover:text-rose md:flex"
-          >
-            <AccountIcon />
-          </button>
+          <SearchButton className="hidden size-11 cursor-pointer items-center justify-center transition-colors hover:text-rose md:flex" />
           <BagLink />
         </div>
       </div>
