@@ -12,8 +12,7 @@ import {
 } from "./helpers";
 
 const MESSAGE = "Happy birthday, Mia";
-const DATE = "2027-06-15"; // shown as "Tue 15 Jun"
-const LINE_DETAILS = "8″ · Dark chocolate · “Happy birthday, Mia” ·";
+const LINE_DETAILS = "8″ · Dark chocolate · “Happy birthday, Mia”";
 
 /** Put one Midnight Chocolate (6″, Dark chocolate) in the Bag from its grid card, then open the Bag. */
 async function bagWithMidnight(page: Page, isMobile: boolean) {
@@ -24,19 +23,19 @@ async function bagWithMidnight(page: Page, isMobile: boolean) {
   await expect(page).toHaveURL("/bag");
 }
 
-/** Add an 8″ Strawberry Charlotte with a sponge, Message and date from its page, then open the Bag. */
+/** Add an 8″ Strawberry Charlotte with a sponge, Message from its page, then open the Bag. */
 async function bagWithConfiguredStrawberry(page: Page) {
   await page.goto(`/shop/${strawberry.slug}`);
-  await chooseOptions(page, { size: "8″", sponge: "Dark chocolate", message: MESSAGE, date: DATE });
+  await chooseOptions(page, { size: "8″", sponge: "Dark chocolate", message: MESSAGE });
   await addToBagButton(page).click();
   await page.getByRole("status").getByRole("link", { name: "view bag" }).click();
   await expect(page).toHaveURL("/bag");
 }
 
 test.describe("Add to bag", () => {
-  test("a cake with a Size, sponge, Message and date lands in the Bag, and delivery adds the fee", async ({ page }) => {
+  test("a cake with a Size, sponge and Message lands in the Bag, and delivery adds the fee", async ({ page }) => {
     await page.goto(`/shop/${strawberry.slug}`);
-    await chooseOptions(page, { size: "8″", sponge: "Dark chocolate", message: MESSAGE, date: DATE });
+    await chooseOptions(page, { size: "8″", sponge: "Dark chocolate", message: MESSAGE });
 
     await expect(page.getByRole("group", { name: "Size" }).getByRole("button", { name: /^8″/, pressed: true })).toBeVisible();
     await expect(page.getByRole("group", { name: "Sponge" }).getByRole("button", { name: "Dark chocolate", pressed: true })).toBeVisible();
@@ -54,10 +53,9 @@ test.describe("Add to bag", () => {
     const line = bagLine(page, strawberry.name);
     await expect(line).toHaveCount(1);
     await expect(line).toContainText(LINE_DETAILS);
-    await expect(line).toContainText("15 Jun");
     await expect(line).toContainText("$64");
 
-    // Pickup is the default, and free.
+    // Collection is the default, and free.
     await expect(summary(page)).toContainText(/Total\s*\$64/);
 
     await fulfilment(page, "Delivery").click();
@@ -78,11 +76,11 @@ test.describe("Add to bag", () => {
 });
 
 test.describe("In the Bag", () => {
-  test("pickup is complimentary and delivery adds the $8 fee", async ({ page, isMobile }) => {
+  test("Collection is complimentary and delivery adds the $8 fee", async ({ page, isMobile }) => {
     await bagWithMidnight(page, isMobile);
     const totals = summary(page);
 
-    await expect(fulfilment(page, "Pickup", { pressed: true })).toBeVisible();
+    await expect(fulfilment(page, "Collection", { pressed: true })).toBeVisible();
     await expect(totals).toContainText(/Subtotal\s*\$52/);
     await expect(totals).toContainText(/Collection\s*Complimentary/);
     await expect(totals).toContainText(/Total\s*\$52/);
@@ -93,7 +91,7 @@ test.describe("In the Bag", () => {
     await expect(totals).toContainText(/Delivery\s*\$8/);
     await expect(totals).toContainText(/Total\s*\$60/);
 
-    await fulfilment(page, "Pickup").click();
+    await fulfilment(page, "Collection").click();
     await expect(totals).toContainText(/Total\s*\$52/);
   });
 
@@ -156,7 +154,6 @@ test.describe("In the Bag", () => {
     const line = bagLine(page, strawberry.name);
     await expect(line).toHaveCount(1);
     await expect(line).toContainText(LINE_DETAILS);
-    await expect(line).toContainText("15 Jun");
     await expect(line).toContainText("$64");
     await expect(headerBag(page, 1)).toBeVisible();
     await expect(summary(page)).toContainText(/Total\s*\$64/);
@@ -164,6 +161,29 @@ test.describe("In the Bag", () => {
 });
 
 test.describe("An old Bag", () => {
+  test("lines saved with their own dates still open, merged, for Collection", async ({ page }) => {
+    await page.goto(`/shop/${strawberry.slug}`);
+    await addToBagButton(page).click();
+    // Put the dates, and the old name for Collection, back into the saved Bag.
+    await page.evaluate(() => {
+      const key = "charlotte:cart:v2";
+      const bag = JSON.parse(window.localStorage.getItem(key)!);
+      const [line] = bag.items;
+      window.localStorage.setItem(
+        key,
+        JSON.stringify({ items: [{ ...line, date: "2027-06-15" }, { ...line, date: "2027-07-01" }], mode: "pickup" }),
+      );
+    });
+
+    await page.goto("/bag");
+
+    const line = bagLine(page, strawberry.name);
+    await expect(line).toHaveCount(1);
+    await expect(line).not.toContainText("Jun");
+    await expect(headerBag(page, 2)).toBeVisible();
+    await expect(fulfilment(page, "Collection", { pressed: true })).toBeVisible();
+  });
+
   test("a Bag saved in the v1 format is cleared on load", async ({ page }) => {
     await page.goto("/");
     await page.evaluate(() => {
@@ -177,7 +197,7 @@ test.describe("An old Bag", () => {
         qty: 2,
         unitPrice: 48,
       };
-      window.localStorage.setItem("charlotte:cart:v1", JSON.stringify({ items: [v1Line], mode: "pickup" }));
+      window.localStorage.setItem("charlotte:cart:v1", JSON.stringify({ items: [v1Line], mode: "pickup" /* what Collection was called */ }));
     });
 
     await page.goto("/bag");

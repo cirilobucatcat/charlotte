@@ -48,8 +48,8 @@ test.describe("Product page", () => {
     await expect(page).toHaveURL(`/shop/${petits.slug}`);
     await expect(page.getByRole("heading", { level: 1, name: petits.name })).toBeVisible();
     await expect(shownPrice(page)).toHaveText(`$${petits.price}`);
-    // The date is still asked for; only the message is not.
-    await expect(page.getByLabel("Date")).toBeVisible();
+    // The date is chosen for the whole Order, in the Bag, not on a Product.
+    await expect(page.getByLabel("Date")).toHaveCount(0);
     await expect(page.getByLabel("Message on the cake")).toHaveCount(0);
   });
 
