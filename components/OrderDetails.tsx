@@ -1,8 +1,9 @@
+import { FULFILMENT_LABELS } from "@/lib/bag";
 import { formatDate, formatPrice } from "@/lib/format";
 import type { AdminOrder } from "@/lib/orders/admin";
 import { SHOP_TIME_ZONE, formatWindow } from "@/lib/schedule";
 import { OrderActions } from "./OrderActions";
-import { FULFILMENT_LABELS, StagePill } from "./OrderSummaries";
+import { StagePill } from "./OrderSummaries";
 import { RevealDetails } from "./RevealDetails";
 
 const placedAt = new Intl.DateTimeFormat("en-GB", {

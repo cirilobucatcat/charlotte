@@ -6,7 +6,10 @@
 
 import { isTimeWindow, type TimeWindow } from "./schedule";
 
-export type Fulfilment = "collection" | "delivery";
+export const FULFILMENTS = ["collection", "delivery"] as const;
+export type Fulfilment = (typeof FULFILMENTS)[number];
+export const FULFILMENT_LABELS: Record<Fulfilment, string> = { collection: "Collection", delivery: "Delivery" };
+export const FULFILMENT_OPTIONS = FULFILMENTS.map((value) => ({ value, label: FULFILMENT_LABELS[value] }));
 
 export type BagLine = {
   id: string;

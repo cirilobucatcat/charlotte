@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { ORDERS_PATH } from "@/lib/admin-paths";
+import { FULFILMENT_LABELS } from "@/lib/bag";
 import { cn } from "@/lib/cn";
 import { formatDate, formatPrice } from "@/lib/format";
 import { STAGE_LABELS, type OrderStage } from "@/lib/order-stages";
 import type { OrderSummary } from "@/lib/orders/admin";
 import { formatWindow } from "@/lib/schedule";
-
-export const FULFILMENT_LABELS = { collection: "Collection", delivery: "Delivery" } as const;
 
 /** The Orders list's address, keeping the stage filter, the search and the chosen Order. */
 export function ordersHref(stage: OrderStage | null, number?: number, search?: string) {

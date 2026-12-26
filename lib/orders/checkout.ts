@@ -4,7 +4,7 @@ import { asc, eq } from "drizzle-orm";
 import type { BagCatalogue } from "../bag";
 import { toBagProduct } from "../catalogue";
 import { loadCatalogue } from "../catalogue-read";
-import { detailsErrors, isCheckoutId, priceCheckout, type CheckoutRequest, type DetailsErrors } from "../checkout";
+import { CURRENCY, detailsErrors, isCheckoutId, MIN_CHARGE_CENTS, priceCheckout, type CheckoutRequest, type DetailsErrors } from "../checkout";
 import { db } from "../db/client";
 import { checkouts, orderLines, orders, type CheckoutSnapshot } from "../db/schema";
 import type { Payment, PaymentGateway } from "../payments/gateway";
@@ -16,10 +16,6 @@ import { shopToday } from "../schedule";
  * becomes an Order only when the gateway itself says the payment succeeded, in one transaction that
  * locks the row, so repeated and concurrent confirmations make exactly one Order.
  */
-
-export const CURRENCY = "usd";
-/** Stripe's smallest charge. */
-const MIN_CHARGE_CENTS = 50;
 
 export type Confirmed =
   | { status: "paid"; token: string }
@@ -172,11 +168,15 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 export type PlacedOrder = typeof orders.$inferSelect & { lines: (typeof orderLines.$inferSelect)[] };
 
+/** An Order with its lines, in the order they were bought. */
+export async function withLines(order: typeof orders.$inferSelect): Promise<PlacedOrder> {
+  const lines = await db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.position));
+  return { ...order, lines };
+}
+
 /** The one way to read an Order without being an Admin: by its confirmation token. */
 export async function getOrderByToken(token: string): Promise<PlacedOrder | null> {
   if (!TOKEN.test(token)) return null;
   const [order] = await db.select().from(orders).where(eq(orders.token, token));
-  if (!order) return null;
-  const lines = await db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.position));
-  return { ...order, lines };
+  return order ? withLines(order) : null;
 }

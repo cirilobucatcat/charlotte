@@ -8,6 +8,7 @@ import type { CategoryListItem } from "./categories";
 import { groupInventory, type InventoryCategory } from "./inventory";
 import { canLeaveHidden, photoUrl, type PhotoView } from "./photos";
 import { priceInputValue, type ProductFormValues, type ProductInput } from "./product-form";
+import { isUuid } from "./uuid";
 
 /*
  * Inventory's reads and writes. Unlike lib/catalogue-data.ts these are never cached: Admins must
@@ -15,8 +16,7 @@ import { priceInputValue, type ProductFormValues, type ProductInput } from "./pr
  * `requireAdmin()` (lib/admin.ts); nothing here checks who is asking.
  */
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const isId = (value: string) => UUID.test(value);
+export const isId = (value: string) => isUuid(value);
 
 /** Every Category and every Product, whatever its Status, for the Inventory list. */
 export async function getInventory(): Promise<InventoryCategory[]> {

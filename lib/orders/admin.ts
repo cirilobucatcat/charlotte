@@ -1,10 +1,11 @@
 import "server-only";
 import { and, asc, count, desc, eq, exists, gte, ilike, ne, or, sql, sum, type SQL } from "drizzle-orm";
 import { db } from "../db/client";
-import { categories, orderLines, orders, products, sizes } from "../db/schema";
+import { categories, orders, products, sizes } from "../db/schema";
 import { STAGE_LABELS, canCancel, canMove, type OrderStage } from "../order-stages";
 import type { PaymentGateway } from "../payments/gateway";
-import type { PlacedOrder } from "./checkout";
+import { isUuid } from "../uuid";
+import { withLines, type PlacedOrder } from "./checkout";
 
 /*
  * Orders as Charlotte's admin reads and changes them. Never cached. Every caller has already passed
@@ -66,8 +67,7 @@ export async function getOrder(number: number): Promise<AdminOrder | null> {
   if (!isOrderNumber(number)) return null;
   const [order] = await db.select().from(orders).where(eq(orders.number, number));
   if (!order) return null;
-  const lines = await db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.position));
-  return { ...order, lines };
+  return withLines(order);
 }
 
 export type ProductToSee = { id: string; name: string; hidden: boolean };
@@ -125,7 +125,6 @@ export async function getOverview(now: Date = new Date()): Promise<Overview> {
 
 export type OrderChange = { error?: string };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MISSING = "This Order no longer exists.";
 const NOT_REFUNDED = "The payment could not be refunded, so this Order is not Cancelled.";
 const UNKNOWN_REFUND =
@@ -148,7 +147,7 @@ const notFrom = (stage: OrderStage) => `This Order is ${STAGE_LABELS[stage]} now
 
 /** One step forward: Preparing, Ready or Completed. Cancelling is `cancelOrder`'s job. */
 export async function advanceOrder(id: string, to: OrderStage): Promise<OrderChange> {
-  if (!UUID.test(id)) return { error: MISSING };
+  if (!isUuid(id)) return { error: MISSING };
   return db.transaction(async (tx) => {
     const order = await lock(tx, id);
     if (!order) return { error: MISSING };
@@ -175,7 +174,7 @@ export async function advanceOrder(id: string, to: OrderStage): Promise<OrderCha
  * The refund is asked for only here, and `gateway` is null when there are no Stripe keys.
  */
 export async function cancelOrder(id: string, gateway: PaymentGateway | null): Promise<OrderChange> {
-  if (!UUID.test(id)) return { error: MISSING };
+  if (!isUuid(id)) return { error: MISSING };
 
   const started = await db.transaction(async (tx): Promise<OrderChange | { resume: boolean }> => {
     const order = await lock(tx, id);

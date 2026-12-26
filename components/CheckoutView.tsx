@@ -6,14 +6,16 @@ import { loadStripe } from "@stripe/stripe-js/pure";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { confirmCheckoutAction, startCheckoutAction } from "@/app/(shop)/checkout/actions";
-import { resolveBag, type BagCatalogue, type Fulfilment, type PricedBag } from "@/lib/bag";
+import { FULFILMENT_OPTIONS, resolveBag, type BagCatalogue, type PricedBag } from "@/lib/bag";
 import { useCart } from "@/lib/cart";
 import {
+  CURRENCY,
   detailsErrors,
   MAX_ADDRESS,
   MAX_EMAIL,
   MAX_NAME,
   MAX_PHONE,
+  MIN_CHARGE_CENTS,
   SAMPLE_DETAILS,
   type CheckoutDetails,
   type DetailsErrors,
@@ -24,16 +26,10 @@ import { shopToday } from "@/lib/schedule";
 import { Button, ButtonLink } from "./Button";
 import { ErrorSummary } from "./ErrorSummary";
 import { TextAreaField } from "./FormFields";
+import { OrderTotals } from "./OrderTotals";
 import { ScheduleFields } from "./ScheduleFields";
 import { SegmentedControl } from "./SegmentedControl";
 import { TextField } from "./TextField";
-
-const CURRENCY = "usd";
-
-const modes: { value: Fulfilment; label: string }[] = [
-  { value: "collection", label: "Collection" },
-  { value: "delivery", label: "Delivery" },
-];
 
 /** Stripe draws the card fields in its own frame, so it is handed the Charlotte tokens. */
 function cardAppearance(): Appearance {
@@ -163,7 +159,7 @@ function Checkout({
         options={{
           mode: "payment",
           currency: CURRENCY,
-          amount: Math.max(50, bag.totalCents),
+          amount: Math.max(MIN_CHARGE_CENTS, bag.totalCents),
           allowedPaymentMethodTypes: ["card"],
           appearance,
           fonts: FONTS,
@@ -358,7 +354,7 @@ function CheckoutForm({
         <fieldset className="flex min-w-0 flex-col gap-5">
           <legend className={sectionHeading}>Collection or delivery</legend>
           <div className="pt-4">
-            <SegmentedControl label="Collection or delivery" options={modes} value={mode} onChange={setMode} />
+            <SegmentedControl label="Collection or delivery" options={FULFILMENT_OPTIONS} value={mode} onChange={setMode} />
           </div>
           {delivery && (
             <TextAreaField label="Delivery address" autoComplete="off" maxLength={MAX_ADDRESS} rows={3} {...field("address")} />
@@ -428,18 +424,12 @@ function Summary({ bag, delivery, unavailable }: { bag: PricedBag; delivery: boo
         )}
       </ul>
       {unavailable > 0 && <p className="text-[13px]">Unavailable lines in your bag are not included.</p>}
-      <div className="flex justify-between text-[15px]">
-        <span>Subtotal</span>
-        <span>{formatPrice(bag.subtotalCents)}</span>
-      </div>
-      <div className="flex justify-between text-[15px]">
-        <span>{delivery ? "Delivery" : "Collection"}</span>
-        <span>{delivery ? formatPrice(bag.feeCents) : "Complimentary"}</span>
-      </div>
-      <div className="flex items-baseline justify-between border-t border-ink/25 pt-2.5">
-        <span className="text-xs font-medium uppercase tracking-[0.2em]">Total</span>
-        <span className="font-serif text-[38px] leading-none">{formatPrice(bag.totalCents)}</span>
-      </div>
+      <OrderTotals
+        fulfilment={delivery ? "delivery" : "collection"}
+        subtotalCents={bag.subtotalCents}
+        feeCents={bag.feeCents}
+        totalCents={bag.totalCents}
+      />
     </aside>
   );
 }
