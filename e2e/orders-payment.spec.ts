@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeDatabase, deleteOrders, resetDatabase, restoreSampleOrders, savedOrder } from "./db";
-import { press } from "./helpers";
+import { press, settle } from "./helpers";
 import { signInForTest } from "./inventory";
 import {
   chooseOrder,
@@ -25,6 +25,8 @@ test.describe.configure({ mode: "serial" });
 test.skip(!HAS_STRIPE_KEYS, "Stripe test keys are not set: nothing was paid or refunded and this journey has not run.");
 test.setTimeout(90_000);
 
+// The next test resets the database: let what this one asked for be answered first.
+test.afterEach(({ page }) => settle(page));
 test.beforeEach(async () => {
   await resetDatabase();
   await deleteOrders();

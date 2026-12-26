@@ -5,6 +5,7 @@ import {
   addToBagButton,
   bagLine,
   chooseFirstTime,
+  expectTouchTarget,
   headerBag,
   hydrated,
   midnight,
@@ -74,6 +75,7 @@ test("without Stripe test keys, checkout says it is unavailable and keeps the Ba
   await expect(page).toHaveURL("/checkout");
   await expect(page.getByRole("heading", { name: "Checkout is unavailable" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Pay/ })).toHaveCount(0);
+  await expectTouchTarget(page.getByRole("link", { name: "Back to your bag" }));
   await expect(headerBag(page, 1)).toBeVisible();
 });
 
@@ -90,6 +92,47 @@ test("pages that stream in late load without errors when the Bag has something i
     await page.waitForLoadState("networkidle");
   }
   expect(errors).toEqual([]);
+});
+
+// The checkout page only draws its form with test keys. Nothing here reaches Stripe's payments.
+test.describe("The checkout page", () => {
+  test.skip(!HAS_STRIPE_KEYS, "Stripe test keys are not set, so checkout has no form: this journey has not run.");
+
+  test("sums up what is missing, each entry a link to its field", async ({ page, isMobile }) => {
+    await page.goto("/");
+    await quickAdd(page, midnight.name, isMobile);
+    await headerBag(page, 1).click();
+    await press(summary(page).getByRole("link", { name: "Checkout" }));
+    await press(page.getByRole("button", { name: /^Pay/ }));
+
+    const problems = page.getByRole("alert").filter({ hasText: "to fix before paying" });
+    await expect(problems).toContainText("There are 5 things to fix before paying:");
+    await expect(problems).toBeFocused();
+    await expect(problems.getByRole("link")).toHaveText(["Name", "Email", "Phone", "Date", "Time"]);
+    for (const label of ["Name", "Email", "Date"]) {
+      const href = await problems.getByRole("link", { name: label }).getAttribute("href");
+      await expect(page.locator(href!)).toHaveAccessibleName(label);
+    }
+  });
+
+  test("shows the Order for a payment already confirmed, even when nothing in the Bag can be bought", async ({ page }) => {
+    const token = randomBytes(32).toString("base64url");
+    const checkoutId = randomUUID();
+    await insertOrder({ token, checkoutId, email: `return-${checkoutId}@example.com` });
+    // The device paid and never heard back; what it bought is no longer sold.
+    await page.goto("/bag");
+    await page.evaluate((id) => {
+      const gone = { slug: "gone", name: "Gone", sizeId: "s", options: {}, message: "", qty: 1 };
+      window.localStorage.setItem("charlotte:cart:v2", JSON.stringify({ items: [gone] }));
+      window.localStorage.setItem("charlotte:checkout", JSON.stringify({ checkoutId: id, lineIds: ["gone|s||"] }));
+    }, checkoutId);
+
+    await page.goto("/checkout");
+
+    await expect(page).toHaveURL(`/order/${token}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Order confirmed" })).toBeVisible();
+    await expect(headerBag(page, 0)).toBeVisible();
+  });
 });
 
 test.describe("The confirmation page", () => {
@@ -121,6 +164,7 @@ test.describe("The confirmation page", () => {
     await expect(page.getByRole("main")).toContainText(/Total paid\s*\$72/);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expect(headerBag(page, 0)).toBeVisible();
+    await expectTouchTarget(page.getByRole("link", { name: "Back to the shop" }).filter({ visible: true }).last());
 
     // Coming back to it later leaves a newer Bag alone.
     await page.goto(`/shop/${strawberry.slug}`);

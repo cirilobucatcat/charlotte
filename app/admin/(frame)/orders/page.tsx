@@ -69,7 +69,11 @@ function Search({ stage, search }: { stage: OrderStage | null; search: string })
       <Button type="submit" variant="outline">
         Search
       </Button>
-      {search && <TextLink href={ordersHref(stage)}>Clear search</TextLink>}
+      {search && (
+        <TextLink href={ordersHref(stage)} className="inline-flex h-11 items-center">
+          Clear search
+        </TextLink>
+      )}
     </Form>
   );
 }

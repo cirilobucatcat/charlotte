@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeDatabase, resetDatabase } from "./db";
-import { card, gridNames, hydrated, petits, press, strawberry } from "./helpers";
-import { chooseProduct, groupFields, openEditor, saveChanges, signInForTest, sizeFields, statusControl } from "./inventory";
+import { card, gridNames, hydrated, petits, press, strawberry, change, settle } from "./helpers";
+import { chooseProduct, groupFields, openEditor, saveChanges, signInForTest, sizeFields, statusControl, openAdmin } from "./inventory";
 import { addPhoto, choosePhoto, photoRow, solidPng } from "./photos";
 
 /*
@@ -11,6 +11,8 @@ import { addPhoto, choosePhoto, photoRow, solidPng } from "./photos";
  */
 test.describe.configure({ mode: "serial" });
 
+// The next test resets the database: let what this one asked for be answered first.
+test.afterEach(({ page }) => settle(page));
 test.beforeEach(resetDatabase);
 test.afterAll(async () => {
   await resetDatabase();
@@ -25,16 +27,35 @@ const formStatus = (page: Page) => page.getByRole("group", { name: "Status", exa
 
 /** Create a Product from Inventory's "New Product" page and wait for its edit form. */
 async function createProduct(page: Page, name: string, category: string) {
-  await page.goto("/admin/inventory");
+  await openAdmin(page);
   await page.getByRole("link", { name: "New Product" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "New Product" })).toBeVisible();
   await hydrated(page.getByRole("button", { name: "Create Product" }));
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Category").selectOption({ label: category });
-  await page.getByRole("button", { name: "Create Product" }).click();
+  await change(page, page.getByRole("button", { name: "Create Product" }));
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   await hydrated(page.getByRole("button", { name: "Save changes" }));
 }
+
+test.describe("The edit page's arch previews", () => {
+  test("draw the built-in artwork on the chosen Tint, and say so when there is nothing to show", async ({ page }, testInfo) => {
+    await signInForTest(page, testInfo);
+    await openEditor(page, strawberry.name);
+    const previews = page.getByRole("complementary", { name: "Details" }).getByRole("figure");
+    await expect(previews).toHaveText(["Card", "Product page"]);
+    for (const preview of await previews.all()) await expect(preview.locator("svg")).toBeVisible();
+
+    await press(page.getByRole("group", { name: "Tint" }).getByText("Lemon"));
+    for (const preview of await previews.all()) {
+      await expect(preview.locator("div").first()).toHaveCSS("background-color", "rgb(248, 240, 225)");
+    }
+
+    await createProduct(page, cupcakes, "Petits gâteaux");
+    await expect(previews.filter({ visible: true })).toContainText(["No photo yet", "No photo yet"]);
+    await expect(previews.filter({ visible: true }).locator("svg")).toHaveCount(0);
+  });
+});
 
 test.describe("A new Product", () => {
   test("starts Hidden, needs a photo, and then appears on a site built before it existed", async ({ page }, testInfo) => {
@@ -52,9 +73,9 @@ test.describe("A new Product", () => {
     expect(hidden?.status()).toBe(404);
 
     // Setting it Available without a photo is refused, and says why.
-    await page.goto("/admin/inventory");
+    await openAdmin(page);
     await chooseProduct(page, cupcakes);
-    await press(statusControl(page, cupcakes).getByRole("button", { name: "Available" }));
+    await change(page, statusControl(page, cupcakes).getByRole("button", { name: "Available" }));
     await expect(
       page.getByRole("alert").filter({ hasText: "Add a photo before this Product can be Available or Sold out." }),
     ).toBeVisible();
@@ -68,7 +89,7 @@ test.describe("A new Product", () => {
     await size.getByLabel("Label").fill("Box of six");
     await size.getByLabel("Detail").fill("Six cupcakes");
     await size.getByLabel("Price ($)").fill("24");
-    await press(formStatus(page).getByRole("button", { name: "Available" }));
+    await change(page, formStatus(page).getByRole("button", { name: "Available" }));
     await saveChanges(page);
 
     // It is in the grid with its photo, and its page renders although the site was built before it existed.
@@ -91,9 +112,9 @@ test.describe("A new Product", () => {
 
   test("needs a name", async ({ page }, testInfo) => {
     await signInForTest(page, testInfo);
-    await page.goto("/admin/inventory/new");
+    await openAdmin(page, "/admin/inventory/new");
     await hydrated(page.getByRole("button", { name: "Create Product" }));
-    await page.getByRole("button", { name: "Create Product" }).click();
+    await change(page, page.getByRole("button", { name: "Create Product" }));
     const name = page.getByLabel("Name", { exact: true });
     await expect(name).toHaveAttribute("aria-invalid", "true");
     await expect(name).toHaveAccessibleDescription("Enter a name.");
@@ -104,7 +125,7 @@ test.describe("Duplicate", () => {
   test("copies the Sizes and Choice groups into a Hidden Product with its own address, and no photos", async ({ page }, testInfo) => {
     await signInForTest(page, testInfo);
     await openEditor(page, strawberry.name);
-    await press(page.getByRole("button", { name: "Duplicate" }));
+    await change(page, page.getByRole("button", { name: "Duplicate" }));
 
     await expect(page.getByRole("heading", { level: 1, name: `${strawberry.name} (copy)` })).toBeVisible();
     await hydrated(page.getByRole("button", { name: "Save changes" }));
@@ -145,19 +166,19 @@ test.describe("Photos", () => {
     await addPhoto(page, 1, { name: "front.png", mimeType: "image/png", buffer: solidPng(237, 150, 215) });
     // Exact: the row's "Save alt text for photo 1" button would otherwise match too.
     await photoRow(page, 1).getByLabel("Alt text for photo 1", { exact: true }).fill("The whole cake");
-    await press(photoRow(page, 1).getByRole("button", { name: "Save alt text for photo 1" }));
+    await change(page, photoRow(page, 1).getByRole("button", { name: "Save alt text for photo 1" }));
     await expect(page.getByRole("status").filter({ hasText: "Alt text for photo 1 saved." })).toBeVisible();
 
     await addPhoto(page, 2, { name: "slice.png", mimeType: "image/png", buffer: solidPng(120, 160, 90) });
     await photoRow(page, 2).getByLabel("Alt text for photo 2", { exact: true }).fill("A slice of the cake");
-    await press(photoRow(page, 2).getByRole("button", { name: "Save alt text for photo 2" }));
+    await change(page, photoRow(page, 2).getByRole("button", { name: "Save alt text for photo 2" }));
     await expect(page.getByRole("status").filter({ hasText: "Alt text for photo 2 saved." })).toBeVisible();
 
     await page.goto("/");
     await expect(card(page, strawberry.name).getByRole("img", { name: "The whole cake" })).toBeVisible();
 
     await openEditor(page, strawberry.name);
-    await press(page.getByRole("button", { name: "Move photo 2 earlier" }));
+    await change(page, page.getByRole("button", { name: "Move photo 2 earlier" }));
     await expect(photoRow(page, 1).getByLabel("Alt text for photo 1", { exact: true })).toHaveValue("A slice of the cake");
 
     await page.goto("/");
@@ -176,7 +197,7 @@ test.describe("Photos", () => {
     await expect(page.getByLabel("Add a photo")).toHaveCount(0);
     await expect(page.getByText("This Product has 4 photos.")).toBeVisible();
 
-    await press(page.getByRole("button", { name: "Remove photo 4" }));
+    await change(page, page.getByRole("button", { name: "Remove photo 4" }));
     await expect(photoRow(page, 4)).toHaveCount(0);
     await expect(page.getByLabel("Add a photo")).toBeAttached();
   });

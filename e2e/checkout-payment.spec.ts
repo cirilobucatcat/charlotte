@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeDatabase, deleteOrders, orderTotals, resetDatabase, setProductStatus } from "./db";
-import { headerBag, midnight, press } from "./helpers";
+import { headerBag, midnight, press, settle } from "./helpers";
 import { HAS_STRIPE_KEYS, PAYS, atCheckout, fillCard, payButton } from "./payment";
 
 /*
@@ -17,6 +17,8 @@ test.skip(!HAS_STRIPE_KEYS, "Stripe test keys are not set: nothing was paid and 
 // Stripe's frame and its API are slower than the local stack.
 test.setTimeout(90_000);
 
+// The next test resets the database: let what this one asked for be answered first.
+test.afterEach(({ page }) => settle(page));
 test.beforeEach(async () => {
   await resetDatabase();
   await deleteOrders();
@@ -75,6 +77,7 @@ test("a declined card keeps what was typed, and a good one then makes exactly on
 test("a Product marked Sold out during checkout stops the payment and shows the change", async ({ page, isMobile }) => {
   await atCheckout(page, isMobile);
   await fillCard(page, PAYS);
+  await settle(page);
   await setProductStatus(midnight.slug, "sold-out");
   await press(payButton(page));
 

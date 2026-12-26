@@ -27,7 +27,7 @@ function fakeGateway(answer: () => Promise<RefundOutcome | "lost"> = async () =>
     async refundPayment(input) {
       calls++;
       const outcome = await answer();
-      if (outcome !== "refused" && !refunded.some((r) => r.paymentIntentId === input.paymentIntentId)) refunded.push(input);
+      if (outcome !== "refused" && outcome !== "failed" && !refunded.some((r) => r.paymentIntentId === input.paymentIntentId)) refunded.push({ paymentIntentId: input.paymentIntentId, amountCents: input.amountCents });
       if (outcome === "lost") throw new Error("Connection lost");
       return outcome;
     },
@@ -143,6 +143,45 @@ describe("cancelling an Order", () => {
     });
     expect(await saved(id)).toMatchObject({ stage: "new", refundRequestedAt: null });
     expect(await advanceOrder(id, "preparing")).toEqual({});
+  });
+
+  it("keeps its stage while the refund is pending, and is Cancelled once it has succeeded", async () => {
+    const { id } = await place({ stage: "preparing" });
+    let status: RefundOutcome = "pending";
+    const fake = fakeGateway(async () => status);
+    expect(await cancelOrder(id, fake.gateway)).toEqual({ error: expect.stringContaining("still being processed") });
+    expect(await saved(id)).toMatchObject({ stage: "preparing", refundRequestedAt: expect.any(Date) });
+    expect(await advanceOrder(id, "ready")).toEqual({ error: expect.stringContaining("refund") });
+
+    status = "refunded";
+    expect(await cancelOrder(id, fake.gateway)).toEqual({});
+    expect((await saved(id)).stage).toBe("cancelled");
+    expect(fake.refunded).toHaveLength(1);
+  });
+
+  it("says the refund failed, and can be tried again", async () => {
+    const { id } = await place();
+    expect(await cancelOrder(id, fakeGateway(async () => "failed").gateway)).toEqual({
+      error: expect.stringContaining("The refund failed"),
+    });
+    expect(await saved(id)).toMatchObject({ stage: "new", refundRequestedAt: null });
+    expect(await cancelOrder(id, fakeGateway().gateway)).toEqual({});
+    expect((await saved(id)).stage).toBe("cancelled");
+  });
+
+  it("tells Stripe's side whether it is finishing an earlier try", async () => {
+    const { id } = await place();
+    const resumed: (boolean | undefined)[] = [];
+    let status: RefundOutcome = "pending";
+    const { gateway } = fakeGateway(async () => status);
+    const watched: PaymentGateway = {
+      ...gateway,
+      refundPayment: (input) => (resumed.push(input.resume), gateway.refundPayment(input)),
+    };
+    await cancelOrder(id, watched);
+    status = "refunded";
+    await cancelOrder(id, watched);
+    expect(resumed).toEqual([false, true]);
   });
 
   it("is not Cancelled without Stripe keys", async () => {

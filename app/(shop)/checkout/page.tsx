@@ -44,7 +44,9 @@ async function Checkout() {
             ? "Payment has not been set up on this copy of the shop, so nothing can be paid for. Your bag is kept."
             : "This shop only takes test payments, and it has not been given test keys. Nothing can be paid for. Your bag is kept."}
         </p>
-        <TextLink href="/bag">Back to your bag</TextLink>
+        <TextLink href="/bag" className="inline-flex h-11 items-center">
+          Back to your bag
+        </TextLink>
       </div>
     );
   }

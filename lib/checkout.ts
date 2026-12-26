@@ -8,6 +8,7 @@ import { parseSignInEmail } from "./admin-email";
 import { MAX_QTY, MIN_QTY, resolveBag, type BagCatalogue, type BagLine, type Fulfilment, type NewBagLine } from "./bag";
 import { formatPrice } from "./format";
 import { dateProblem, isTimeWindow, type TimeWindow } from "./schedule";
+import { isUuid } from "./uuid";
 
 export type CheckoutDetails = {
   name: string;
@@ -66,6 +67,11 @@ export function priceCheckout(sent: CheckoutLine[], catalogue: BagCatalogue, ful
       );
       return;
     }
+    // A Message the Product no longer takes is neither charged for nor silently left off.
+    if (asked.message.trim() && !product.allowsMessage) {
+      changes.push(`${product.name} no longer takes a Message. Remove it from your bag and add it again without one.`);
+      return;
+    }
     lines.push({
       slug: product.slug,
       productName: product.name,
@@ -103,6 +109,10 @@ export function detailsErrors(details: CheckoutDetails, today: string): DetailsE
   return errors;
 }
 
+/** The shop charges in US dollars, and Stripe takes no charge smaller than this. */
+export const CURRENCY = "usd";
+export const MIN_CHARGE_CENTS = 50;
+
 export const MAX_LINES = 30;
 export const MAX_MESSAGE = 30;
 export const MAX_NAME = 100;
@@ -110,10 +120,8 @@ export const MAX_EMAIL = 200;
 export const MAX_PHONE = 30;
 export const MAX_ADDRESS = 500;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export function isCheckoutId(value: unknown): value is string {
-  return typeof value === "string" && UUID.test(value);
+  return typeof value === "string" && isUuid(value);
 }
 
 type Fields = Record<string, unknown>;

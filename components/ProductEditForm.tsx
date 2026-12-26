@@ -19,6 +19,7 @@ import {
   type SizeValues,
 } from "@/lib/product-form";
 import { AdminColumns } from "./AdminColumns";
+import { ErrorSummary } from "./ErrorSummary";
 import { Button } from "./Button";
 import { ArchPreviews, ProductPhotos } from "./ProductPhotos";
 import { Eyebrow } from "./Eyebrow";
@@ -147,7 +148,7 @@ export function ProductEditForm({
 
   const details = (
     <div className="flex max-w-[420px] flex-col gap-6">
-      <ArchPreviews photoUrl={photos[0]?.url} tint={tintColor(values.tint)} hasArtwork={hasArtwork} />
+      <ArchPreviews slug={slug} photoUrl={photos[0]?.url} tint={tintColor(values.tint)} />
       <div className="flex flex-col gap-2.5">
         <p className="text-xs font-medium tracking-[0.2em] uppercase">Status</p>
         <SegmentedControl
@@ -186,28 +187,11 @@ export function ProductEditForm({
       // Keep a focused field clear of the bottom bar.
       className="flex max-w-[760px] flex-col gap-14 max-lg:[&_button]:scroll-mb-32 max-lg:[&_input]:scroll-mb-32 max-lg:[&_textarea]:scroll-mb-32"
     >
-      {errorEntries.length > 0 && (
-        <div
-          ref={summaryRef}
-          role="alert"
-          tabIndex={-1}
-          className="flex flex-col gap-3 border border-rose px-5 py-5 text-[15px] font-normal text-rose"
-        >
-          <p>
-            {errorEntries.length === 1 ? "There is 1 thing to fix before saving:" : `There are ${errorEntries.length} things to fix before saving:`}
-          </p>
-          <ul className="flex list-disc flex-col gap-1 pl-5">
-            {errorEntries.map(([path, message]) => (
-              <li key={path}>
-                <a href={`#${id(path)}`} className="underline underline-offset-4">
-                  {describeField(path)}
-                </a>
-                : {message}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <ErrorSummary
+        ref={summaryRef}
+        before="saving"
+        errors={errorEntries.map(([path, message]) => ({ id: id(path), label: describeField(path), message }))}
+      />
       {formError && (
         <p role="alert" className="text-[15px] font-normal text-rose">
           {formError}

@@ -1,16 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeDatabase, resetDatabase } from "./db";
-import { card, hydrated, midnight, petits, press, strawberry } from "./helpers";
-import {
-  chooseProduct,
-  chooseStatus,
-  openEditor,
-  openSection,
-  productDetails,
-  saveChanges,
-  signInForTest,
-  statusControl,
-} from "./inventory";
+import { card, hydrated, midnight, petits, press, strawberry, settle } from "./helpers";
+import { chooseProduct, chooseStatus, openEditor, openSection, productDetails, saveChanges, signInForTest, statusControl, openAdmin } from "./inventory";
 
 /*
  * The frame of Charlotte's admin: navigation, details on the right, phones. These change the
@@ -18,6 +9,8 @@ import {
  */
 test.describe.configure({ mode: "serial" });
 
+// The next test resets the database: let what this one asked for be answered first.
+test.afterEach(({ page }) => settle(page));
 test.beforeEach(resetDatabase);
 test.afterAll(async () => {
   await resetDatabase();
@@ -106,12 +99,12 @@ for (const width of [375, 768, 1280]) {
     test.skip(isMobile, "One browser is enough for widths");
     await signInForTest(page, testInfo);
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("/admin/inventory");
+    await openAdmin(page);
     await chooseProduct(page, midnight.name);
     await expect(statusControl(page, midnight.name)).toBeVisible();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     for (const path of ["/admin/inventory/categories", "/admin/inventory/new"]) {
-      await page.goto(path);
+      await openAdmin(page, path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(await sideways(page)).toBeLessThanOrEqual(0);
     }

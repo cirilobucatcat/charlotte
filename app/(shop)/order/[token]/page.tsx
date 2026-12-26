@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Eyebrow } from "@/components/Eyebrow";
 import { OrderPlaced } from "@/components/OrderPlaced";
+import { OrderTotals } from "@/components/OrderTotals";
 import { TextLink } from "@/components/TextLink";
+import { FULFILMENT_LABELS } from "@/lib/bag";
 import { formatDate, formatPrice } from "@/lib/format";
 import { getOrderByToken } from "@/lib/orders/checkout";
 import { formatWindow } from "@/lib/schedule";
@@ -40,15 +42,6 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function Total({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between text-[15px]">
-      <span>{label}</span>
-      <span>{value}</span>
-    </div>
-  );
-}
-
 /** Read now, never cached: it shows one Customer's contact details. */
 async function Confirmation({ params }: { params: PageProps<"/order/[token]">["params"] }) {
   const { token } = await params;
@@ -70,7 +63,7 @@ async function Confirmation({ params }: { params: PageProps<"/order/[token]">["p
       </header>
 
       <dl className="grid gap-6 border-y border-line py-6 sm:grid-cols-2">
-        <Fact label="Fulfilment">{delivery ? "Delivery" : "Collection"}</Fact>
+        <Fact label="Fulfilment">{FULFILMENT_LABELS[order.fulfilment]}</Fact>
         <Fact label="Date">
           {formatDate(order.date)}, {formatWindow(order.windowStart)}
         </Fact>
@@ -103,19 +96,19 @@ async function Confirmation({ params }: { params: PageProps<"/order/[token]">["p
       </ul>
 
       <div className="flex flex-col gap-2.5 rounded-[28px] bg-pink p-7 text-ink">
-        <Total label="Subtotal" value={formatPrice(order.subtotalCents)} />
-        <Total
-          label={delivery ? "Delivery" : "Collection"}
-          value={delivery ? formatPrice(order.deliveryFeeCents) : "Complimentary"}
+        <OrderTotals
+          fulfilment={order.fulfilment}
+          subtotalCents={order.subtotalCents}
+          feeCents={order.deliveryFeeCents}
+          totalCents={order.totalCents}
+          totalLabel="Total paid"
         />
-        <div className="flex items-baseline justify-between border-t border-ink/25 pt-2.5">
-          <span className="text-xs font-medium uppercase tracking-[0.2em]">Total paid</span>
-          <span className="font-serif text-[38px] leading-none">{formatPrice(order.totalCents)}</span>
-        </div>
       </div>
 
       <div>
-        <TextLink href="/#shop">Back to the shop</TextLink>
+        <TextLink href="/#shop" className="inline-flex h-11 items-center">
+          Back to the shop
+        </TextLink>
       </div>
     </>
   );

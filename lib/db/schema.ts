@@ -13,7 +13,9 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { FULFILMENTS, type Fulfilment } from "../bag";
 import type { OrderLine } from "../checkout";
+import { ORDER_STAGES } from "../order-stages";
 
 /*
  * The catalogue. Row Level Security is on for every table and there are no
@@ -124,8 +126,8 @@ export const admins = pgTable(
  * copy of everything it was bought with: nothing here refers to the catalogue's rows. It holds
  * contact details, so like every table it has Row Level Security on and no policies.
  */
-export const fulfilment = pgEnum("fulfilment", ["collection", "delivery"]);
-export const orderStage = pgEnum("order_stage", ["new", "preparing", "ready", "completed", "cancelled"]);
+export const fulfilment = pgEnum("fulfilment", FULFILMENTS);
+export const orderStage = pgEnum("order_stage", ORDER_STAGES);
 
 export const orders = pgTable(
   "orders",
@@ -195,7 +197,7 @@ export type CheckoutSnapshot = {
   customerName: string;
   email: string;
   phone: string;
-  fulfilment: "collection" | "delivery";
+  fulfilment: Fulfilment;
   address: string | null;
   date: string;
   windowStart: number;

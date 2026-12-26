@@ -10,9 +10,11 @@ import {
   savePhotoAlt,
   type PhotosResult,
 } from "@/app/admin/(frame)/inventory/actions";
+import { hasArtwork } from "@/lib/artwork";
 import { FULL_MESSAGE, MAX_PHOTOS, PHOTO_TYPES, TOO_BIG_MESSAGE, WRONG_TYPE_MESSAGE, validatePhotoFile, type PhotoView } from "@/lib/photos";
 import { Arch } from "./Arch";
 import { FieldError } from "./FormFields";
+import { ProductMedia } from "./ProductMedia";
 import { TextField } from "./TextField";
 
 const rowButton =
@@ -219,39 +221,38 @@ export function ProductPhotos({
  * The live preview: the main photo framed as the shop does, filling the arch from the bottom centre
  * on the Product's Tint, once as the 3/4 card and once as the 4/5 product page.
  */
-export function ArchPreviews({ photoUrl, tint, hasArtwork }: { photoUrl?: string; tint: string; hasArtwork: boolean }) {
-  const fallback = hasArtwork ? "Built-in artwork" : "No photo yet";
+export function ArchPreviews({ slug, photoUrl, tint }: { slug: string; photoUrl?: string; tint: string }) {
   return (
     <div className="grid max-w-[360px] grid-cols-2 items-end gap-4">
-      <Preview label="Card" ratio="aspect-3/4" photoUrl={photoUrl} tint={tint} fallback={fallback} />
-      <Preview label="Product page" ratio="aspect-4/5" photoUrl={photoUrl} tint={tint} fallback={fallback} />
+      <Preview label="Card" ratio="aspect-3/4" slug={slug} photoUrl={photoUrl} tint={tint} />
+      <Preview label="Product page" ratio="aspect-4/5" slug={slug} photoUrl={photoUrl} tint={tint} />
     </div>
   );
 }
 
-/** One arch of the live preview: the main photo as the shop frames it, or what stands in for it. */
+/** One arch of the live preview: the main photo or the built-in artwork as the shop frames it, or nothing yet. */
 function Preview({
   label,
   ratio,
+  slug,
   photoUrl,
   tint,
-  fallback,
 }: {
   label: string;
-  ratio: string;
+  ratio: "aspect-3/4" | "aspect-4/5";
+  slug: string;
   photoUrl?: string;
   tint: string;
-  fallback: string;
 }) {
   return (
     <figure className="m-0 flex flex-col gap-2.5">
-      <Arch className={`${ratio} w-full`} style={{ backgroundColor: tint }}>
-        {photoUrl ? (
-          <Image src={photoUrl} alt="" fill sizes="220px" className="object-cover object-bottom" />
-        ) : (
-          <span className="mx-auto mb-[40%] self-end px-4 text-center text-[13px] font-light text-muted">{fallback}</span>
-        )}
-      </Arch>
+      {photoUrl || hasArtwork(slug) ? (
+        <ProductMedia slug={slug} tint={tint} image={photoUrl} ratio={ratio} className="w-full" sizes="220px" />
+      ) : (
+        <Arch className={`${ratio} w-full`} style={{ backgroundColor: tint }}>
+          <span className="mx-auto mb-[40%] self-end px-4 text-center text-[13px] font-light text-muted">No photo yet</span>
+        </Arch>
+      )}
       <figcaption className="text-xs font-medium tracking-[0.2em] uppercase">{label}</figcaption>
     </figure>
   );

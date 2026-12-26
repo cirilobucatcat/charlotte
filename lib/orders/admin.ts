@@ -1,10 +1,11 @@
 import "server-only";
 import { and, asc, count, desc, eq, exists, gte, ilike, ne, or, sql, sum, type SQL } from "drizzle-orm";
 import { db } from "../db/client";
-import { categories, orderLines, orders, products, sizes } from "../db/schema";
+import { categories, orders, products, sizes } from "../db/schema";
 import { STAGE_LABELS, canCancel, canMove, type OrderStage } from "../order-stages";
 import type { PaymentGateway } from "../payments/gateway";
-import type { PlacedOrder } from "./checkout";
+import { isUuid } from "../uuid";
+import { withLines, type PlacedOrder } from "./checkout";
 
 /*
  * Orders as Charlotte's admin reads and changes them. Never cached. Every caller has already passed
@@ -66,8 +67,7 @@ export async function getOrder(number: number): Promise<AdminOrder | null> {
   if (!isOrderNumber(number)) return null;
   const [order] = await db.select().from(orders).where(eq(orders.number, number));
   if (!order) return null;
-  const lines = await db.select().from(orderLines).where(eq(orderLines.orderId, order.id)).orderBy(asc(orderLines.position));
-  return { ...order, lines };
+  return withLines(order);
 }
 
 export type ProductToSee = { id: string; name: string; hidden: boolean };
@@ -125,11 +125,14 @@ export async function getOverview(now: Date = new Date()): Promise<Overview> {
 
 export type OrderChange = { error?: string };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MISSING = "This Order no longer exists.";
 const NOT_REFUNDED = "The payment could not be refunded, so this Order is not Cancelled.";
 const UNKNOWN_REFUND =
   "We could not confirm the refund, so this Order is not Cancelled yet. Cancel it again to finish: it will not be refunded twice.";
+const PENDING_REFUND =
+  "The refund is still being processed, so this Order is not Cancelled yet. Try again later: it will not be refunded twice.";
+const FAILED_REFUND =
+  "The refund failed, so this Order is not Cancelled. Cancel it again to ask for the refund again.";
 const REFUND_UNDER_WAY = "A refund was started for this Order, so it can only be Cancelled.";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -144,7 +147,7 @@ const notFrom = (stage: OrderStage) => `This Order is ${STAGE_LABELS[stage]} now
 
 /** One step forward: Preparing, Ready or Completed. Cancelling is `cancelOrder`'s job. */
 export async function advanceOrder(id: string, to: OrderStage): Promise<OrderChange> {
-  if (!UUID.test(id)) return { error: MISSING };
+  if (!isUuid(id)) return { error: MISSING };
   return db.transaction(async (tx) => {
     const order = await lock(tx, id);
     if (!order) return { error: MISSING };
@@ -163,15 +166,17 @@ export async function advanceOrder(id: string, to: OrderStage): Promise<OrderCha
  * Money and database cannot change in one transaction, so it goes in two. First `refundRequestedAt`
  * is saved: from then on the Order can only be Cancelled, whatever happens to us. Then, with the row
  * locked so that a second cancel waits and finds it done, Stripe is asked (it finds a refund it
- * already made rather than making another) and the stage is saved. The lock is held while Stripe
+ * already made rather than making another) and the stage is saved. Only a refund that has succeeded
+ * makes the Order Cancelled: one still pending leaves it as it is, locked to Cancel; one that failed
+ * or was refused unlocks it. The lock is held while Stripe
  * answers, which the client bounds; only Admins can get here.
  *
  * The refund is asked for only here, and `gateway` is null when there are no Stripe keys.
  */
 export async function cancelOrder(id: string, gateway: PaymentGateway | null): Promise<OrderChange> {
-  if (!UUID.test(id)) return { error: MISSING };
+  if (!isUuid(id)) return { error: MISSING };
 
-  const started = await db.transaction(async (tx): Promise<OrderChange | "refund"> => {
+  const started = await db.transaction(async (tx): Promise<OrderChange | { resume: boolean }> => {
     const order = await lock(tx, id);
     if (!order) return { error: MISSING };
     if (order.stage === "cancelled") return {};
@@ -182,9 +187,9 @@ export async function cancelOrder(id: string, gateway: PaymentGateway | null): P
     }
     if (!gateway) return { error: NOT_REFUNDED };
     if (!order.refundRequestedAt) await tx.update(orders).set({ refundRequestedAt: new Date() }).where(eq(orders.id, id));
-    return "refund";
+    return { resume: order.refundRequestedAt !== null };
   });
-  if (started !== "refund") return started;
+  if (!("resume" in started)) return started;
 
   return db.transaction(async (tx) => {
     const order = await lock(tx, id);
@@ -195,14 +200,19 @@ export async function cancelOrder(id: string, gateway: PaymentGateway | null): P
 
     let outcome;
     try {
-      outcome = await gateway!.refundPayment({ paymentIntentId: order.paymentIntentId!, amountCents: order.totalCents });
+      outcome = await gateway!.refundPayment({
+        paymentIntentId: order.paymentIntentId!,
+        amountCents: order.totalCents,
+        resume: started.resume,
+      });
     } catch (error) {
       console.error(`Refunding Order ${order.number} has an unknown outcome:`, error instanceof Error ? error.message : error);
       return { error: UNKNOWN_REFUND };
     }
-    if (outcome === "refused") {
+    if (outcome === "pending") return { error: PENDING_REFUND };
+    if (outcome === "refused" || outcome === "failed") {
       await tx.update(orders).set({ refundRequestedAt: null }).where(eq(orders.id, id));
-      return { error: NOT_REFUNDED };
+      return { error: outcome === "failed" ? FAILED_REFUND : NOT_REFUNDED };
     }
     await tx.update(orders).set({ stage: "cancelled" }).where(eq(orders.id, id));
     return {};

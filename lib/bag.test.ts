@@ -19,6 +19,7 @@ const catalogue: BagCatalogue = [
     slug: "strawberry-charlotte",
     name: "Strawberry Charlotte",
     soldOut: false,
+    allowsMessage: false,
     sizes: [
       { id: "s-6", label: "6″", detail: "Serves 6–8", priceCents: 4800 },
       { id: "s-8", label: "8″", detail: "Serves 10–12", priceCents: 6400 },
@@ -38,6 +39,7 @@ const catalogue: BagCatalogue = [
     slug: "rose-pistachio-petits",
     name: "Rose Pistachio Petits",
     soldOut: false,
+    allowsMessage: false,
     sizes: [{ id: "s-box", label: "Box of six", detail: "Six petits gâteaux", priceCents: 2850 }],
     choiceGroups: [],
   },
@@ -248,6 +250,29 @@ describe("a Bag saved earlier", () => {
       mode: "pickup",
     });
     expect(parseStoredBag(raw)).toEqual({ items: [line({ qty: 3 })], mode: "collection", date: "", window: null });
+  });
+
+  it("keeps every item when merged lines hold more than 9, in further lines of at most 9", () => {
+    const raw = JSON.stringify({
+      items: [
+        stored({ date: "2027-06-15", qty: 9 }),
+        stored({ date: "2027-07-01", qty: 7 }),
+        stored({ date: "2027-07-02", qty: 5 }),
+      ],
+    });
+    const { items } = parseStoredBag(raw);
+    expect(items.map((i) => i.qty)).toEqual([9, 9, 3]);
+    expect(new Set(items.map((i) => i.id)).size).toBe(3);
+    expect(items[0].id).toBe(line().id);
+
+    // Saved again and read again, nothing is lost or moved.
+    expect(parseStoredBag(JSON.stringify({ items })).items).toEqual(items);
+  });
+
+  it("never gives a further line the id of another line's Message", () => {
+    const raw = JSON.stringify({ items: [stored({ qty: 9 }), stored({ qty: 1 }), stored({ message: "|2" })] });
+    const { items } = parseStoredBag(raw);
+    expect(new Set(items.map((i) => i.id)).size).toBe(3);
   });
 
   it("keeps Delivery, the date and the Time window", () => {
