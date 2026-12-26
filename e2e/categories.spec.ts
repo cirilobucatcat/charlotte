@@ -5,6 +5,7 @@ import {
   addCategory,
   categoryNames,
   categoryRow,
+  chooseProduct,
   inventoryRow,
   openCategories,
   openEditor,
@@ -141,6 +142,7 @@ test.describe("Hiding a Category", () => {
     // Inventory still lists the Products with their own Status, marked as in a hidden Category.
     await page.goto("/admin/inventory");
     await expect(inventoryRow(page, strawberry.name)).toContainText("In a hidden Category");
+    await chooseProduct(page, strawberry.name);
     await expect(statusControl(page, strawberry.name).getByRole("button", { name: "Available", pressed: true })).toBeVisible();
     await expect(inventoryRow(page, petits.name)).not.toContainText("In a hidden Category");
 

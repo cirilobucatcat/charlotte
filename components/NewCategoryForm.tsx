@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { createCategoryAction, type CategoryFormState } from "@/app/admin/inventory/categories/actions";
+import { createCategoryAction, type CategoryFormState } from "@/app/admin/(frame)/inventory/categories/actions";
 import { Button } from "./Button";
 import { CategoryFields } from "./CategoryFields";
 
