@@ -22,6 +22,7 @@ Copy `.env.example` to `.env.local` and fill it in. Next.js reads `.env.local` f
 | `SUPABASE_URL` | `dev`, `build`, `start`, `test:e2e` | The project's API URL. Used for Auth, Storage and photo addresses. **It must be set when building**: `next.config.ts` reads it to let `next/image` load the photos. Locally `http://127.0.0.1:54321`. |
 | `SUPABASE_ANON_KEY` | Admin sign-in, photo uploads, `test:e2e` | The project's anon (public) key. Never the service-role key. |
 | `REVALIDATE_TOKEN` | `test:e2e` only | When set, `POST /api/revalidate` with header `x-revalidate-token` refreshes the cached catalogue. Leave it unset in production: the route then answers 404. |
+| `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` | checkout | Not Supabase: Stripe test mode. See [`checkout.md`](checkout.md). |
 | `DATABASE_POOL_MAX` | optional | Connections per server instance. Defaults to 5. |
 
 None of these are `NEXT_PUBLIC_`, on purpose: nothing in the browser bundle reads them. The session cookies are `Secure` only when `VERCEL=1`, so plain `http://localhost` works.
@@ -59,7 +60,7 @@ Everyday commands:
 | `npx supabase db reset` | Rebuilds the local database from `supabase/migrations` and `supabase/seed.sql`. **Local changes are lost.** |
 | `npx supabase stop` | Stops the stack (add `--no-backup` to also discard its data) |
 
-`npm run build` and `npm run dev` read the catalogue while they run, so they need the stack up (or a hosted project in `.env.local`). `npm run lint`, `npm run typecheck` and `npm test` need no database. The browser tests (`npm run test:e2e`) need the local stack and its mailbox, as ADR-0003 explains; never point them at a hosted project (`e2e/db.ts` refuses anything but a local address).
+`npm run build` and `npm run dev` read the catalogue while they run, so they need the stack up (or a hosted project in `.env.local`). `npm run lint`, `npm run typecheck` and `npm test` need no database; `npm run test:db` needs the local one. The browser tests (`npm run test:e2e`) need the local stack and its mailbox, as ADR-0003 explains; never point them at a hosted project (`e2e/db.ts` refuses anything but a local address).
 
 ## Set up a hosted project
 

@@ -116,10 +116,11 @@ export const bagLine = (page: Page, name: string) => page.getByRole("listitem").
 
 /** Choose the first day and the first Time window the shop offers. Returns the day's label. */
 export async function chooseFirstTime(page: Page) {
-  const date = page.getByLabel("Date", { exact: true });
+  // Next.js keeps the page just left mounted but hidden, and it may have the same fields.
+  const date = page.getByLabel("Date", { exact: true }).filter({ visible: true });
   await hydrated(date);
   await expect(date.locator("option")).not.toHaveCount(1);
   await date.selectOption({ index: 1 });
-  await page.getByLabel("Time", { exact: true }).selectOption({ label: "10:00 – 12:00" });
+  await page.getByLabel("Time", { exact: true }).filter({ visible: true }).selectOption({ label: "10:00 – 12:00" });
   return (await date.locator("option:checked").textContent()) ?? "";
 }

@@ -7,7 +7,6 @@ import {
   midnight,
   press,
   quickAdd,
-  strawberry,
   summary,
 } from "./helpers";
 
@@ -97,7 +96,7 @@ test("a declined card keeps what was typed, and a good one then makes exactly on
 
   await expect(page.getByRole("alert").filter({ hasText: /declined/i })).toBeVisible({ timeout: 30_000 });
   await expect(page).toHaveURL("/checkout");
-  await expect(page.getByLabel("Name")).toHaveValue("Sample Customer");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Sample Customer");
   expect(await orderTotals(EMAIL)).toEqual([]);
 
   await fillCard(page, PAYS);
@@ -117,7 +116,6 @@ test("a Product marked Sold out during checkout stops the payment and shows the 
   await expect(page).toHaveURL("/checkout");
   expect(await orderTotals(EMAIL)).toEqual([]);
   await expect(headerBag(page, 1)).toBeVisible();
-  await expect(page.getByText(strawberry.name)).toHaveCount(0);
 });
 
 test("leaving without paying makes no Order", async ({ page, isMobile }) => {

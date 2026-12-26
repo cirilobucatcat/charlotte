@@ -16,7 +16,6 @@ export function ScheduleFields({ dateError, windowError }: { dateError?: string;
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <SelectField
-        id="order-date"
         label="Date"
         error={dateError}
         // A date saved earlier may have passed since.
@@ -31,7 +30,6 @@ export function ScheduleFields({ dateError, windowError }: { dateError?: string;
         ))}
       </SelectField>
       <SelectField
-        id="order-window"
         label="Time"
         error={windowError}
         value={timeWindow ?? ""}

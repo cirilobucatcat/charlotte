@@ -2,7 +2,7 @@
 
 A cake shop storefront: an editorial, warm off-white site with a refined serif, brand-pink fields, and every cake set in an arch.
 
-The catalogue (Products, Categories, Sizes, Choice groups and Options) lives in a Supabase Postgres database, read by server-only code. Supabase setup (local stack, hosted projects, every environment variable, troubleshooting) is in [`docs/supabase.md`](docs/supabase.md). The bag (cart) is stored in `localStorage`. Terms are defined in [`GLOSSARY.md`](GLOSSARY.md) and decisions in [`docs/adr/`](docs/adr).
+The catalogue (Products, Categories, Sizes, Choice groups and Options) lives in a Supabase Postgres database, read by server-only code. Supabase setup (local stack, hosted projects, every environment variable, troubleshooting) is in [`docs/supabase.md`](docs/supabase.md). The bag (cart) is stored in `localStorage`. Customers check out with a Stripe **test** card and get an Order; no real money can move ([`docs/checkout.md`](docs/checkout.md), which also lists the owner's Stripe setup steps). Terms are defined in [`GLOSSARY.md`](GLOSSARY.md) and decisions in [`docs/adr/`](docs/adr).
 
 ## Stack
 
@@ -34,15 +34,18 @@ Open [http://localhost:3000](http://localhost:3000). New to the Supabase side? [
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `next typegen && tsc --noEmit`: typecheck outside a build |
 | `npm test` | Vitest unit tests |
+| `npm run test:db` | Checkout against the local database, with a stand-in for Stripe |
 | `npm run test:e2e` | Playwright browser journeys (see [Testing](#testing)) |
 | `npm run doctor` | Which checks can run on this machine: Docker, the local Supabase stack, its mailbox, env vars |
 | `npm run db:generate` | Write a migration into `supabase/migrations` after editing `lib/db/schema.ts` |
 
-`npm run build`, `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:e2e` should all pass with zero errors. The build and the browser tests read the database, so start Supabase first.
+`npm run build`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:db` and `npm run test:e2e` should all pass with zero errors. The build and the browser tests read the database, so start Supabase first.
 
 ## Testing
 
 **Unit tests** (Vitest) sit beside the code they test as `lib/*.test.ts`. They cover pure logic only (matching Bag lines against catalogue data, prices with cents, filters) and need no database.
+
+**Database tests** (`lib/**/*.db.test.ts`, `npm run test:db`) run checkout against the local Supabase database with a stand-in for Stripe (ADR-0006): totals, exactly one Order under repeated and concurrent confirmation, refused payments, privacy and the 30-day deletion.
 
 **Browser journeys** (Playwright) live in `e2e/` and run in two projects: desktop Chromium, and an iPhone 14 in WebKit (390px wide, below the 768px breakpoint). Every journey runs in both. Where the layout differs (filter sets, the "+" card button, the menu sheet) a test branches on the project.
 
@@ -53,13 +56,21 @@ npm run test:e2e
 
 The browser tests need the local Supabase stack (`npx supabase start`), as ADR-0003 explains. Playwright starts the production build (`next build && next start`) itself, on :3000 or on `PORT` if you set it. If something is already listening there it is reused instead (start it with `REVALIDATE_TOKEN=e2e-revalidate-token` and `DATABASE_URL` set), which is handy with `npm run build && npm run start` in another terminal. `npm run dev` also works but compiles each route on first visit, so it is slower. Locally the tests run one at a time for that reason; CI runs them in parallel against the production build, which it builds in an earlier step so Playwright only starts the server.
 
+**Payment journeys** (`e2e/checkout-payment.spec.ts`) pay with Stripe's test cards, so they need test keys in the environment (`.env.local` is not read for this):
+
+```bash
+STRIPE_SECRET_KEY=sk_test_... STRIPE_PUBLISHABLE_KEY=pk_test_... npm run test:e2e
+```
+
+Without both they are skipped, with the reason. In CI they come from the `STRIPE_TEST_SECRET_KEY` and `STRIPE_TEST_PUBLISHABLE_KEY` secrets.
+
 The journeys find things by role, label and visible text rather than class names, and they spell out product names and prices instead of importing `lib/products`. That way they check what customers see rather than what the code says.
 
 Journeys that change data (`e2e/catalogue-changes.spec.ts`, plus `e2e/inventory.spec.ts` for the Inventory list and Status, `e2e/edit-product.spec.ts` for editing a Product and `e2e/new-product.spec.ts` for new Products, Duplicate and photos (they upload real files to the local Storage bucket) and `e2e/categories.spec.ts` for Categories and ordering, which sign in for real and change data through Inventory itself) share one database, so they run last, one project at a time and with one worker, so no two spec files reset it under each other. `e2e/db.ts` resets the database to the starting data around them, changes it directly (for example sets a Status), and then refreshes the storefront's cached catalogue through `POST /api/revalidate`. That route answers 404 unless `REVALIDATE_TOKEN` is set.
 
 The admin journeys (`e2e/admin.spec.ts`) use the real sign-in link: they read it from the local Supabase test mailbox through its HTTP API (`e2e/mailbox.ts`). That needs `SUPABASE_ANON_KEY` where the app runs: in `.env.local` locally (the server reads it), and exported by CI. Each test gets its own approved address, because a sign-in link only works in the browser that asked for it. A successful sign-in saves the session to `e2e/.auth/` (git-ignored) for later Inventory journeys.
 
-The [CI workflow](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`: install, start the local Supabase stack, lint, typecheck, build, unit tests, then the browser journeys. If the journeys fail, the Playwright report is attached to the run as an artifact.
+The [CI workflow](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`: install, start the local Supabase stack, lint, typecheck, build, unit tests, database tests, then the browser journeys. If the journeys fail, the Playwright report is attached to the run as an artifact.
 
 ## Routes
 
@@ -85,6 +96,7 @@ app/                  Root layout and globals.css (design tokens)
 app/(shop)/           Storefront routes and their layout (header, footer, tab bar, Bag provider)
 app/admin/            Inventory: its own layout, sign-in, confirm route, server actions
 app/api/revalidate/   Cache refresh for the browser tests
+app/api/stripe/       Stripe's webhook
 components/           Shared UI: Button, Arch, ProductCard, SizePicker, Accordion, ...
 components/illustrations/   Flat SVG cakes
 lib/catalogue-data.ts Server-only cached reads of the catalogue (the storefront)
@@ -134,6 +146,8 @@ These are not done by the code (the same steps, with more detail, are in [`docs/
 8. **Set `SUPABASE_URL` and `SUPABASE_ANON_KEY`** in Vercel for each environment (the Vercel Marketplace integration may already provide them). Use the project URL and the anon (public) key, never the service-role key.
 9. **Keep "Confirm email" on** in each hosted project (Authentication, Providers, Email; it is the default). The gate trusts a verified email, so an address nobody has confirmed must never count as signed in.
 
+For checkout, follow the Stripe steps in [`docs/checkout.md`](docs/checkout.md): test keys in Vercel, CI and `.env.local`, the optional webhook, and checking the daily deletion job.
+
 Locally, copy `.env.example` to `.env.local`; it points at the local Supabase stack.
 
 ## Design system
@@ -156,8 +170,7 @@ Below `md` (768px) the mobile layout applies: 2-up cards with a "+" button, a fi
 
 - Search, account and saved (the buttons have no action)
 - Footer Care links (`href="#"`)
-- Checkout
+- Emails and live payments (by design: ADR-0005)
 - Newsletter backend (the form only shows a thank-you)
-- The bag's collection and delivery time picker
 
 "Start your design" links to the Strawberry Charlotte product page.
