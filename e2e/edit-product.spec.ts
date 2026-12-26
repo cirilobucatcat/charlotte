@@ -9,6 +9,8 @@ import { groupFields, openEditor, saveChanges, signInForTest, sizeFields } from 
  */
 test.describe.configure({ mode: "serial" });
 
+// The next test resets the database: let what this one asked for be answered first.
+test.afterEach(({ page }) => settle(page));
 test.beforeEach(resetDatabase);
 test.afterAll(async () => {
   await resetDatabase();

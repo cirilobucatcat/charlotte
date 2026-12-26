@@ -9,6 +9,8 @@ import { addToBagButton, bagLine, card, gridNames, headerBag, lemon, midnight, p
  */
 test.describe.configure({ mode: "serial" });
 
+// The next test resets the database: let what this one asked for be answered first.
+test.afterEach(({ page }) => settle(page));
 test.beforeEach(resetDatabase);
 test.afterAll(async () => {
   await resetDatabase();

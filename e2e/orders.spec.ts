@@ -9,7 +9,7 @@ import {
   setOrderStage,
   setProductStatus,
 } from "./db";
-import { midnight, press, expectTouchTarget } from "./helpers";
+import { midnight, press, expectTouchTarget, settle } from "./helpers";
 import { openSection, signInForTest } from "./inventory";
 import {
   chooseOrder,
@@ -30,6 +30,8 @@ import {
  */
 test.describe.configure({ mode: "serial" });
 
+// The next test resets the database: let what this one asked for be answered first.
+test.afterEach(({ page }) => settle(page));
 test.beforeEach(async () => {
   await resetDatabase();
   await restoreSampleOrders();

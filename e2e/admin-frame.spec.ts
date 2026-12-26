@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeDatabase, resetDatabase } from "./db";
-import { card, hydrated, midnight, petits, press, strawberry } from "./helpers";
+import { card, hydrated, midnight, petits, press, strawberry, settle } from "./helpers";
 import { chooseProduct, chooseStatus, openEditor, openSection, productDetails, saveChanges, signInForTest, statusControl, openAdmin } from "./inventory";
 
 /*
@@ -9,6 +9,8 @@ import { chooseProduct, chooseStatus, openEditor, openSection, productDetails, s
  */
 test.describe.configure({ mode: "serial" });
 
+// The next test resets the database: let what this one asked for be answered first.
+test.afterEach(({ page }) => settle(page));
 test.beforeEach(resetDatabase);
 test.afterAll(async () => {
   await resetDatabase();

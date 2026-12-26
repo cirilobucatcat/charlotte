@@ -17,6 +17,8 @@ test.skip(!HAS_STRIPE_KEYS, "Stripe test keys are not set: nothing was paid and 
 // Stripe's frame and its API are slower than the local stack.
 test.setTimeout(90_000);
 
+// The next test resets the database: let what this one asked for be answered first.
+test.afterEach(({ page }) => settle(page));
 test.beforeEach(async () => {
   await resetDatabase();
   await deleteOrders();
