@@ -52,6 +52,17 @@ describe("buildFilters", () => {
     ]);
   });
 
+  it("puts a new Category's filter after the existing Categories and before the Tag filters, on phones too", () => {
+    expect(labelsFor(buildFilters([cakes, petitsCategory, unnamed]), "mobile")).toEqual([
+      "All",
+      "Cakes",
+      "Petits",
+      "Cupcakes",
+      "Weddings",
+      "Gift boxes",
+    ]);
+  });
+
   it("has a unique id for every filter", () => {
     const ids = buildFilters([cakes, petitsCategory]).map((f) => f.id);
     expect(new Set(ids).size).toBe(ids.length);
