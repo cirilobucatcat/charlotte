@@ -1,14 +1,20 @@
 "use client";
 
 import { createContext, use, useMemo, useSyncExternalStore, type ReactNode } from "react";
-import { addLine, clampQty, lineId, type BagLine, type Fulfilment, type NewBagLine } from "./bag";
-
-type CartState = { items: BagLine[]; mode: Fulfilment };
+import {
+  addLine,
+  clampQty,
+  EMPTY_BAG,
+  parseStoredBag,
+  type BagState,
+  type Fulfilment,
+  type NewBagLine,
+} from "./bag";
+import type { TimeWindow } from "./schedule";
 
 const STORAGE_KEY = "charlotte:cart:v2";
 /** The Bag's old format: lines held a size label, a sponge name and a price. Cleared on load. */
 const LEGACY_STORAGE_KEY = "charlotte:cart:v1";
-const EMPTY: CartState = { items: [], mode: "pickup" };
 
 /*
  * The Bag lives in a tiny external store backed by localStorage and read
@@ -18,77 +24,25 @@ const EMPTY: CartState = { items: [], mode: "pickup" };
  * The store knows nothing about the catalogue: matching lines against current
  * Products, Sizes and Options is done where the data is (lib/bag.ts).
  */
-let state: CartState = EMPTY;
+let state: BagState = EMPTY_BAG;
 let loaded = false;
 const listeners = new Set<() => void>();
-
-function isOptions(value: unknown): value is Record<string, string> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.values(value).every((v) => typeof v === "string")
-  );
-}
-
-/** Rebuild a stored line, recomputing its id. Returns null for anything malformed. */
-function toLine(value: unknown): BagLine | null {
-  if (typeof value !== "object" || value === null) return null;
-  const v = value as Record<string, unknown>;
-  if (
-    typeof v.slug !== "string" ||
-    typeof v.name !== "string" ||
-    typeof v.sizeId !== "string" ||
-    !isOptions(v.options) ||
-    typeof v.message !== "string" ||
-    typeof v.date !== "string" ||
-    typeof v.qty !== "number" ||
-    !Number.isFinite(v.qty)
-  ) {
-    return null;
-  }
-  const item: NewBagLine = {
-    slug: v.slug,
-    name: v.name,
-    sizeId: v.sizeId,
-    options: v.options,
-    message: v.message.trim(),
-    date: v.date,
-    qty: clampQty(v.qty),
-  };
-  return { ...item, id: lineId(item) };
-}
-
-function parse(raw: string | null): CartState {
-  if (!raw) return EMPTY;
-  try {
-    const data = JSON.parse(raw) as { items?: unknown; mode?: unknown };
-    let items: BagLine[] = [];
-    for (const stored of Array.isArray(data.items) ? data.items : []) {
-      const line = toLine(stored);
-      if (line) items = addLine(items, line); // lines that now share an id merge
-    }
-    return { items, mode: data.mode === "delivery" ? "delivery" : "pickup" };
-  } catch {
-    return EMPTY;
-  }
-}
 
 function getSnapshot() {
   if (!loaded) {
     loaded = true;
     try {
       window.localStorage.removeItem(LEGACY_STORAGE_KEY);
-      state = parse(window.localStorage.getItem(STORAGE_KEY));
+      state = parseStoredBag(window.localStorage.getItem(STORAGE_KEY));
     } catch {
-      state = EMPTY;
+      state = EMPTY_BAG;
     }
   }
   return state;
 }
 
 function getServerSnapshot() {
-  return EMPTY;
+  return EMPTY_BAG;
 }
 
 function emit() {
@@ -111,7 +65,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-function write(next: CartState) {
+function write(next: BagState) {
   state = next;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -143,13 +97,19 @@ const actions = {
   setMode(mode: Fulfilment) {
     write({ ...getSnapshot(), mode });
   },
+  setDate(date: string) {
+    write({ ...getSnapshot(), date });
+  },
+  setWindow(timeWindow: TimeWindow | null) {
+    write({ ...getSnapshot(), window: timeWindow });
+  },
 };
 
 function subscribeNever() {
   return () => {};
 }
 
-type CartValue = CartState &
+type CartValue = BagState &
   typeof actions & {
     /** Everything stored, unavailable lines included. */
     count: number;

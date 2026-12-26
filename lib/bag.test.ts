@@ -6,6 +6,7 @@ import {
   lineId,
   MAX_QTY,
   MIN_QTY,
+  parseStoredBag,
   resolveBag,
   type BagCatalogue,
   type BagLine,
@@ -48,7 +49,6 @@ const strawberry: NewBagLine = {
   sizeId: "s-6",
   options: { "g-sponge": "o-vanilla" },
   message: "",
-  date: "",
   qty: 1,
 };
 
@@ -58,7 +58,6 @@ const petits: NewBagLine = {
   sizeId: "s-box",
   options: {},
   message: "",
-  date: "",
   qty: 1,
 };
 
@@ -93,7 +92,7 @@ describe("merging Bag lines", () => {
     expect(addLine([], strawberry)).toEqual([line()]);
   });
 
-  it("merges a line with the same Product, Size, Options, Message and date, adding the quantities", () => {
+  it("merges a line with the same Product, Size, Options and Message, adding the quantities", () => {
     const items = addLine([line({ qty: 2 })], { ...strawberry, qty: 3 });
     expect(items).toHaveLength(1);
     expect(items[0].qty).toBe(5);
@@ -113,13 +112,12 @@ describe("merging Bag lines", () => {
     expect(items[0].message).toBe("Hello");
   });
 
-  it("keeps a separate line when the Size, an Option, the Message or the date differs", () => {
+  it("keeps a separate line when the Size, an Option or the Message differs", () => {
     let items = addLine([], strawberry);
     items = addLine(items, { ...strawberry, sizeId: "s-8" });
     items = addLine(items, { ...strawberry, options: { "g-sponge": "o-dark" } });
     items = addLine(items, { ...strawberry, message: "Hello" });
-    items = addLine(items, { ...strawberry, date: "2027-06-15" });
-    expect(items).toHaveLength(5);
+    expect(items).toHaveLength(4);
   });
 
   it("keeps a separate line for a different Product", () => {
@@ -143,7 +141,7 @@ describe("merging Bag lines", () => {
 
 describe("pricing the Bag", () => {
   it("prices a line from today's Size price and shows its Size and Option names", () => {
-    const { lines, subtotalCents, totalCents } = resolveBag([line({ qty: 2 })], catalogue, "pickup");
+    const { lines, subtotalCents, totalCents } = resolveBag([line({ qty: 2 })], catalogue, "collection");
     expect(lines).toHaveLength(1);
     const [resolved] = lines;
     expect(resolved.status).toBe("available");
@@ -160,12 +158,12 @@ describe("pricing the Bag", () => {
     const repriced: BagCatalogue = [
       { ...catalogue[0], sizes: [{ ...catalogue[0].sizes[0], priceCents: 5050 }, catalogue[0].sizes[1]] },
     ];
-    expect(resolveBag([line()], repriced, "pickup").subtotalCents).toBe(5050);
+    expect(resolveBag([line()], repriced, "collection").subtotalCents).toBe(5050);
   });
 
-  it("adds the delivery fee for delivery, and nothing for pickup", () => {
+  it("adds the delivery fee for delivery, and nothing for collection", () => {
     const lines = [line(), addLine([], petits)[0]];
-    expect(resolveBag(lines, catalogue, "pickup").feeCents).toBe(0);
+    expect(resolveBag(lines, catalogue, "collection").feeCents).toBe(0);
     const delivery = resolveBag(lines, catalogue, "delivery");
     expect(DELIVERY_FEE_CENTS).toBe(800);
     expect(delivery.subtotalCents).toBe(7650);
@@ -180,7 +178,7 @@ describe("pricing the Bag", () => {
 
 describe("Unavailable Bag lines", () => {
   const unavailable = (lines: BagLine[], cat: BagCatalogue = catalogue) =>
-    resolveBag(lines, cat, "pickup").lines.map((l) => l.status);
+    resolveBag(lines, cat, "collection").lines.map((l) => l.status);
 
   it("is unavailable when the Product is missing (Hidden, in a hidden Category, or gone)", () => {
     expect(unavailable([line()], [catalogue[1]])).toEqual(["unavailable"]);
@@ -207,7 +205,7 @@ describe("Unavailable Bag lines", () => {
   });
 
   it("keeps the line, with the name it was added under", () => {
-    const [resolved] = resolveBag([line()], [], "pickup").lines;
+    const [resolved] = resolveBag([line()], [], "collection").lines;
     expect(resolved.status).toBe("unavailable");
     expect(resolved.line.name).toBe("Strawberry Charlotte");
   });
@@ -226,9 +224,40 @@ describe("Unavailable Bag lines", () => {
 
   it("keeps the order of the lines", () => {
     const lines = [addLine([], petits)[0], line()];
-    expect(resolveBag(lines, [], "pickup").lines.map((l) => l.line.slug)).toEqual([
+    expect(resolveBag(lines, [], "collection").lines.map((l) => l.line.slug)).toEqual([
       "rose-pistachio-petits",
       "strawberry-charlotte",
     ]);
+  });
+});
+
+describe("a Bag saved earlier", () => {
+  const stored = (extra: object) => ({
+    slug: "strawberry-charlotte",
+    name: "Strawberry Charlotte",
+    sizeId: "s-6",
+    options: { "g-sponge": "o-vanilla" },
+    message: "",
+    qty: 1,
+    ...extra,
+  });
+
+  it("still opens when its lines have dates and it was for Pickup; lines that differed only by date merge", () => {
+    const raw = JSON.stringify({
+      items: [stored({ date: "2027-06-15" }), stored({ date: "2027-07-01", qty: 2 })],
+      mode: "pickup",
+    });
+    expect(parseStoredBag(raw)).toEqual({ items: [line({ qty: 3 })], mode: "collection", date: "", window: null });
+  });
+
+  it("keeps Delivery, the date and the Time window", () => {
+    const raw = JSON.stringify({ items: [], mode: "delivery", date: "2027-06-15", window: 14 });
+    expect(parseStoredBag(raw)).toEqual({ items: [], mode: "delivery", date: "2027-06-15", window: 14 });
+  });
+
+  it("drops a Time window that does not exist, and survives nonsense", () => {
+    expect(parseStoredBag(JSON.stringify({ window: 9 })).window).toBeNull();
+    expect(parseStoredBag("{oh no")).toEqual({ items: [], mode: "collection", date: "", window: null });
+    expect(parseStoredBag(null).items).toEqual([]);
   });
 });
