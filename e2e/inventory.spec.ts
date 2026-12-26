@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { addAdmin, closeDatabase, productStatus, removeAdmin, resetDatabase, setProductStatus } from "./db";
-import { addToBagButton, bagLine, card, gridNames, headerBag, lemon, midnight, petits, press, quickAdd, strawberry, summary, hydrated, settle } from "./helpers";
+import { addToBagButton, bagLine, card, gridNames, headerBag, lemon, midnight, petits, press, quickAdd, strawberry, summary, hydrated, change, settle } from "./helpers";
 import { chooseProduct, chooseStatus, inventoryRow, signInForTest, statusControl, openAdmin } from "./inventory";
 
 /*
@@ -162,7 +162,7 @@ test.describe("Changing a Status", () => {
 
     // The Admin is taken off the list while the page is still open: the page has no say now, only the action does.
     await removeAdmin(address);
-    await press(statusControl(page, midnight.name).getByRole("button", { name: "Sold out" }));
+    await change(page, statusControl(page, midnight.name).getByRole("button", { name: "Sold out" }));
 
     await expect(page).toHaveURL(/\/admin\/sign-in$/);
     expect(await productStatus(midnight.slug)).toBe("available");

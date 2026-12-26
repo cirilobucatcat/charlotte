@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, type Request } from "@playwright/test";
 
 /*
  * What a customer sees with the starting data. These are written out here on
@@ -42,14 +42,32 @@ export async function hydrated(locator: Locator) {
 }
 
 /**
- * On a shop page, wait for its requests, link prefetches included, before changing the catalogue or
- * leaving for Charlotte's admin to change it. Next.js dates a cached page when it is written, so one
- * still being rebuilt from the old data when the data changes can look fresh and stay stale (README,
- * Testing). It covers what a full page load started, not a move inside the app. An admin page is
- * never waited on: its prefetches of the shop stay open, so `networkidle` never comes.
+ * Wait until the server has answered everything the page has asked for, link prefetches included,
+ * and it has asked for nothing new for half a second. Called before every change to the catalogue:
+ * Next.js dates a cached page when it is written, so one still being rebuilt from the old data when
+ * the data changes can look fresh and stay stale (README, Testing). Not `networkidle`: it says
+ * nothing about a move inside the app, and some prefetches' bodies never finish, so it may not come.
  */
 export async function settle(page: Page) {
-  if (!new URL(page.url()).pathname.startsWith("/admin")) await page.waitForLoadState("networkidle");
+  let last: Request | undefined;
+  await expect
+    .poll(
+      async () => {
+        const requests = await page.requests();
+        await Promise.all(requests.map((request) => request.response()));
+        const quiet = requests.at(-1) === last;
+        last = requests.at(-1);
+        return quiet;
+      },
+      { intervals: [500] },
+    )
+    .toBe(true);
+}
+
+/** Click a control that changes what the shop shows. */
+export async function change(page: Page, locator: Locator) {
+  await settle(page);
+  await press(locator);
 }
 
 /** Click a control once React is ready for it. */

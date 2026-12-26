@@ -1,6 +1,6 @@
 import { expect, type Page, type Request, type TestInfo } from "@playwright/test";
 import { approvedAddress, signIn } from "./admin";
-import { hydrated, press, settle } from "./helpers";
+import { change, hydrated, press, settle } from "./helpers";
 
 /** Sign in for real as an Admin of this test's own (see `approvedAddress`), ending on Inventory. */
 export async function signInForTest(page: Page, testInfo: TestInfo) {
@@ -12,7 +12,7 @@ export async function signInForTest(page: Page, testInfo: TestInfo) {
   return address;
 }
 
-/** Go to a page of Charlotte's admin. From a shop page, its requests are let finish first (see `settle`). */
+/** Go to a page of Charlotte's admin, letting whatever page is open finish first (see `settle`). */
 export async function openAdmin(page: Page, path = "/admin/inventory") {
   await settle(page);
   await page.goto(path);
@@ -32,7 +32,7 @@ export const inventoryRow = (page: Page, name: string) =>
 export async function chooseStatus(page: Page, name: string, status: "Available" | "Sold out" | "Hidden") {
   const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/admin/inventory");
   await chooseProduct(page, name);
-  await press(statusControl(page, name).getByRole("button", { name: status }));
+  await change(page, statusControl(page, name).getByRole("button", { name: status }));
   await expect(statusControl(page, name).getByRole("button", { name: status, pressed: true })).toBeVisible();
   expect((await answered).ok()).toBe(true);
 }
@@ -53,7 +53,7 @@ export const groupFields = (page: Page, n: number) => page.getByRole("group", { 
 
 /** Save the open edit form and wait for the confirmation (the shop is refreshed before it shows). */
 export async function saveChanges(page: Page) {
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await change(page, page.getByRole("button", { name: "Save changes" }));
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
 }
 
@@ -78,7 +78,7 @@ export async function addCategory(page: Page, name: string, shortName = "") {
   const form = page.getByRole("form", { name: "New Category" });
   await form.getByLabel("Name", { exact: true }).fill(name);
   await form.getByLabel("Short name").fill(shortName);
-  await form.getByRole("button", { name: "Add Category" }).click();
+  await change(page, form.getByRole("button", { name: "Add Category" }));
   await expect(form.getByRole("status")).toHaveText(`${name} added.`);
   await expect(categoryRow(page, name)).toBeVisible();
 }
@@ -111,7 +111,7 @@ export async function openSection(page: Page, section: "Overview" | "Orders" | "
  */
 async function navigated(page: Page, click: () => Promise<void>) {
   const open = new Set<Request>();
-  // Prefetches are left out: some stay open, and cutting one off does no harm.
+  // Prefetches are left out: the bodies of some never finish, and cutting one off does no harm.
   const started = (request: Request) => request.headers()["next-router-prefetch"] || open.add(request);
   const ended = (request: Request) => open.delete(request);
   page.on("request", started).on("requestfinished", ended).on("requestfailed", ended);
