@@ -43,7 +43,7 @@ export function QuickAddButton({
   );
 
   function handleClick() {
-    add({ slug, name, sizeId, options, message: "", date: "", qty: 1 });
+    add({ slug, name, sizeId, options, message: "", qty: 1 });
     setAdded(true);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setAdded(false), 1600);

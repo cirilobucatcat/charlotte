@@ -10,17 +10,22 @@ const FOLDED: Record<string, string> = { ß: "ss", æ: "ae", œ: "oe", ø: "o", 
 
 const clip = (slug: string, length: number) => slug.slice(0, length).replace(/-+$/, "");
 
+/** Lower case with accents folded away: "Gâteaux" becomes "gateaux". Search matches on this too. */
+export function fold(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[ßæœøđðþł]/g, (letter) => FOLDED[letter]);
+}
+
 /**
  * "Petits gâteaux" becomes "petits-gateaux": lower-case ASCII letters and digits joined by single
  * hyphens, accents folded. A name with no letter or digit left (only symbols, or another script)
  * becomes "product".
  */
 export function slugify(name: string): string {
-  const slug = name
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[ßæœøđðþł]/g, (letter) => FOLDED[letter])
+  const slug = fold(name)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   return clip(slug, MAX_SLUG_LENGTH) || "product";

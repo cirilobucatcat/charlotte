@@ -26,7 +26,7 @@ export type PurchaseProduct = {
 
 /**
  * The interactive part of the buy box: live price, Size and Choice group
- * pickers, message and date fields, quantity and add to bag. Renders a fragment so
+ * pickers, message field, quantity and add to bag. Renders a fragment so
  * each group sits in the parent column's 32px rhythm.
  */
 export function ProductPurchase({
@@ -43,7 +43,6 @@ export function ProductPurchase({
   const [sizeId, setSizeId] = useState(product.sizes[0].id);
   const [options, setOptions] = useState(() => defaultOptions(product.choiceGroups));
   const [message, setMessage] = useState("");
-  const [date, setDate] = useState("");
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
 
@@ -67,7 +66,6 @@ export function ProductPurchase({
       sizeId: size.id,
       options,
       message: product.allowsMessage ? message : "",
-      date,
       qty,
     });
     setAdded(true);
@@ -97,8 +95,8 @@ export function ProductPurchase({
         />
       ))}
 
-      <div className="flex flex-wrap gap-7">
-        {product.allowsMessage && (
+      {product.allowsMessage && (
+        <div className="flex flex-wrap gap-7">
           <div className="flex flex-[1_1_220px] flex-col gap-1.5">
             <label htmlFor="cake-message" className={fieldLabel}>
               Message on the cake
@@ -113,20 +111,8 @@ export function ProductPurchase({
               className={fieldInput}
             />
           </div>
-        )}
-        <div className="flex flex-[1_1_160px] flex-col gap-1.5">
-          <label htmlFor="cake-date" className={fieldLabel}>
-            Date
-          </label>
-          <input
-            id="cake-date"
-            type="date"
-            value={date}
-            onChange={(e) => update(setDate)(e.target.value)}
-            className={fieldInput}
-          />
         </div>
-      </div>
+      )}
 
       <div className="flex flex-wrap items-stretch gap-3">
         <QuantityStepper value={qty} onChange={update(setQty)} label={product.name} />

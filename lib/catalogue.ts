@@ -28,6 +28,12 @@ export function tintColor(key: string) {
 /** Tags are a fixed list. Only some of them have a filter on the collection. */
 export const TAGS = ["birthdays", "weddings", "eggless", "gift-boxes"] as const;
 export type TagId = (typeof TAGS)[number];
+export const TAG_LABELS: Record<TagId, string> = {
+  birthdays: "Birthdays",
+  weddings: "Weddings",
+  eggless: "Eggless",
+  "gift-boxes": "Gift boxes",
+};
 
 export type CategorySummary = { id: string; name: string; shortName: string | null };
 
@@ -131,6 +137,7 @@ export function toBagProduct(product: CatalogueProduct): BagProduct {
     slug: product.slug,
     name: product.name,
     soldOut: product.status === "sold-out",
+    allowsMessage: product.allowsMessage,
     sizes: product.sizes.map(({ id, label, detail, priceCents }) => ({ id, label, detail, priceCents })),
     choiceGroups: product.choiceGroups.map((g) => ({
       id: g.id,

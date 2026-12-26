@@ -1,20 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { addAdmin, closeDatabase, productStatus, removeAdmin, resetDatabase } from "./db";
-import {
-  addToBagButton,
-  bagLine,
-  card,
-  gridNames,
-  headerBag,
-  lemon,
-  midnight,
-  petits,
-  press,
-  quickAdd,
-  strawberry,
-  summary,
-} from "./helpers";
-import { chooseStatus, inventoryRow, signInForTest, statusControl } from "./inventory";
+import { addAdmin, closeDatabase, productStatus, removeAdmin, resetDatabase, setProductStatus } from "./db";
+import { addToBagButton, bagLine, card, gridNames, headerBag, lemon, midnight, petits, press, quickAdd, strawberry, summary, hydrated, change, settle } from "./helpers";
+import { chooseProduct, chooseStatus, inventoryRow, signInForTest, statusControl, openAdmin } from "./inventory";
 
 /*
  * Inventory's list and Status. These change the catalogue, so they run last, one project at a
@@ -22,14 +9,34 @@ import { chooseStatus, inventoryRow, signInForTest, statusControl } from "./inve
  */
 test.describe.configure({ mode: "serial" });
 
+// The next test resets the database: let what this one asked for be answered first.
+test.afterEach(({ page }) => settle(page));
 test.beforeEach(resetDatabase);
 test.afterAll(async () => {
   await resetDatabase();
   await closeDatabase();
 });
 
-/** Wait for the storefront page's link prefetches, so none is still rebuilding a page when its data changes. */
-const settle = (page: import("@playwright/test").Page) => page.waitForLoadState("networkidle");
+test.describe("Searching Products", () => {
+  test("narrows the list as the Admin types, Hidden Products included", async ({ page }, testInfo) => {
+    await setProductStatus(midnight.slug, "hidden");
+    await signInForTest(page, testInfo);
+    const search = page.getByRole("searchbox", { name: "Search Products" });
+    await hydrated(search);
+    const products = page.getByRole("main").getByRole("heading", { level: 3 });
+
+    await search.pressSequentially("midni");
+    await expect(products).toHaveText([midnight.name]);
+    await expect(page.getByRole("button", { name: /^Move/ })).toHaveCount(0);
+    await chooseProduct(page, midnight.name);
+
+    await search.fill("bicycle");
+    await expect(page.getByRole("status").filter({ hasText: "No Products match “bicycle”." })).toBeVisible();
+
+    await search.fill("");
+    await expect(products).toHaveCount(4);
+  });
+});
 
 test.describe("The Inventory list", () => {
   test("shows both Categories and all four Products in order, with prices and Statuses", async ({ page }, testInfo) => {
@@ -51,6 +58,8 @@ test.describe("The Inventory list", () => {
     await expect(inventoryRow(page, petits.name)).not.toContainText("From");
     for (const name of [strawberry.name, midnight.name, lemon.name, petits.name]) {
       await expect(inventoryRow(page, name)).toContainText("Sample price");
+      await expect(inventoryRow(page, name).getByText("Available", { exact: true })).toBeVisible();
+      await chooseProduct(page, name);
       await expect(statusControl(page, name).getByRole("button", { name: "Available", pressed: true })).toBeVisible();
     }
   });
@@ -60,6 +69,7 @@ test.describe("The Inventory list", () => {
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+    await chooseProduct(page, midnight.name);
     for (const button of await statusControl(page, midnight.name).getByRole("button").all()) {
       expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }
@@ -76,7 +86,7 @@ test.describe("Changing a Status", () => {
     await expect(headerBag(page, 1)).toBeVisible();
     await settle(page);
 
-    await page.goto("/admin/inventory");
+    await openAdmin(page);
     await chooseStatus(page, midnight.name, "Sold out");
 
     await page.goto("/");
@@ -100,7 +110,7 @@ test.describe("Changing a Status", () => {
 
   test("Hidden removes the Product from the grid, the related list, the hero and its address", async ({ page, isMobile }, testInfo) => {
     await signInForTest(page, testInfo);
-    await page.goto("/admin/inventory");
+    await openAdmin(page);
     await chooseStatus(page, midnight.name, "Hidden");
 
     await page.goto("/");
@@ -122,20 +132,21 @@ test.describe("Changing a Status", () => {
     }
 
     // Inventory still lists it, so it can be brought back.
-    await page.goto("/admin/inventory");
+    await openAdmin(page);
+    await chooseProduct(page, midnight.name);
     await expect(statusControl(page, midnight.name).getByRole("button", { name: "Hidden", pressed: true })).toBeVisible();
   });
 
   test("back to Available brings everything back", async ({ page }, testInfo) => {
     await signInForTest(page, testInfo);
-    await page.goto("/admin/inventory");
+    await openAdmin(page);
     await chooseStatus(page, midnight.name, "Hidden");
 
     await page.goto("/");
     await expect(gridNames(page)).toHaveCount(3);
     await settle(page);
 
-    await page.goto("/admin/inventory");
+    await openAdmin(page);
     await chooseStatus(page, midnight.name, "Available");
 
     await page.goto("/");
@@ -148,12 +159,12 @@ test.describe("Changing a Status", () => {
 
   test("a signed-out Status change is refused, because the action checks the session too", async ({ page }, testInfo) => {
     const address = await signInForTest(page, testInfo);
-    await page.goto("/admin/inventory");
-    await expect(statusControl(page, midnight.name)).toBeVisible();
+    await openAdmin(page);
+    await chooseProduct(page, midnight.name);
 
     // The Admin is taken off the list while the page is still open: the page has no say now, only the action does.
     await removeAdmin(address);
-    await press(statusControl(page, midnight.name).getByRole("button", { name: "Sold out" }));
+    await change(page, statusControl(page, midnight.name).getByRole("button", { name: "Sold out" }));
 
     await expect(page).toHaveURL(/\/admin\/sign-in$/);
     expect(await productStatus(midnight.slug)).toBe("available");
@@ -167,8 +178,8 @@ test.describe("Changing a Status", () => {
     await page.route("**/*", (route) =>
       route.request().headers()["next-router-prefetch"] ? route.abort() : route.fallback(),
     );
-    await page.goto("/admin/inventory");
-    await expect(statusControl(page, midnight.name)).toBeVisible();
+    await openAdmin(page);
+    await chooseProduct(page, midnight.name);
 
     // The session is gone (cleared cookies, another device signing out) while the page stays open.
     await page.context().clearCookies();

@@ -1,9 +1,8 @@
 "use client";
 
-import { useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
-import { saveProductForm } from "@/app/admin/inventory/actions";
-import { INVENTORY_PATH } from "@/lib/admin-paths";
-import { STATUSES, TAGS, TINTS, tintColor, type Status, type TagId, type TintKey } from "@/lib/catalogue";
+import { useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { saveProductForm } from "@/app/admin/(frame)/inventory/actions";
+import { STATUSES, TAGS, TINTS, tintColor, type Status, type TintKey, TAG_LABELS } from "@/lib/catalogue";
 import { STATUS_LABELS } from "@/lib/inventory";
 import { NO_IMAGE_MESSAGE, PHOTO_RULES, canLeaveHidden as productCanLeaveHidden, type PhotoView } from "@/lib/photos";
 import {
@@ -19,20 +18,14 @@ import {
   type ProductFormValues,
   type SizeValues,
 } from "@/lib/product-form";
+import { AdminColumns } from "./AdminColumns";
+import { ErrorSummary } from "./ErrorSummary";
 import { Button } from "./Button";
-import { ProductPhotos } from "./ProductPhotos";
+import { ArchPreviews, ProductPhotos } from "./ProductPhotos";
 import { Eyebrow } from "./Eyebrow";
 import { CheckboxField, ChipInput, FieldError, SelectField, SwitchField, TextAreaField } from "./FormFields";
 import { SegmentedControl } from "./SegmentedControl";
 import { TextField } from "./TextField";
-import { TextLink } from "./TextLink";
-
-const TAG_LABELS: Record<TagId, string> = {
-  birthdays: "Birthdays",
-  weddings: "Weddings",
-  eggless: "Eggless",
-  "gift-boxes": "Gift boxes",
-};
 
 const TINT_LABELS: Record<TintKey, string> = {
   strawberry: "Strawberry",
@@ -53,6 +46,8 @@ export function ProductEditForm({
   categories,
   initialPhotos,
   hasArtwork,
+  heading,
+  duplicate,
 }: {
   productId: string;
   slug: string;
@@ -63,6 +58,10 @@ export function ProductEditForm({
   initialPhotos: PhotoView[];
   /** Whether the Product has built-in artwork, so it can be shown without a photo. */
   hasArtwork: boolean;
+  /** The page's heading, above the form. */
+  heading: ReactNode;
+  /** The "Duplicate" form, a form of its own in the details column. */
+  duplicate: ReactNode;
 }) {
   const [values, setValues] = useState(initial);
   // Photos are saved as they change, apart from the rest of the form (see ProductPhotos).
@@ -74,6 +73,7 @@ export function ProductEditForm({
   const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
   const summaryRef = useRef<HTMLDivElement>(null);
+  const formId = useId();
 
   const error = (path: string) => errors[path];
   const id = fieldId;
@@ -131,30 +131,67 @@ export function ProductEditForm({
 
   const errorEntries = Object.entries(errors);
 
-  return (
-    <form onSubmit={submit} noValidate className="flex max-w-[760px] flex-col gap-14">
-      {errorEntries.length > 0 && (
-        <div
-          ref={summaryRef}
-          role="alert"
-          tabIndex={-1}
-          className="flex flex-col gap-3 border border-rose px-5 py-5 text-[15px] font-normal text-rose"
-        >
-          <p>
-            {errorEntries.length === 1 ? "There is 1 thing to fix before saving:" : `There are ${errorEntries.length} things to fix before saving:`}
-          </p>
-          <ul className="flex list-disc flex-col gap-1 pl-5">
-            {errorEntries.map(([path, message]) => (
-              <li key={path}>
-                <a href={`#${id(path)}`} className="underline underline-offset-4">
-                  {describeField(path)}
-                </a>
-                : {message}
-              </li>
-            ))}
-          </ul>
-        </div>
+  // Save and its confirmation: in the details column from `lg`, in the bottom bar below that. Both send the form.
+  const save = (
+    <div className="flex flex-col gap-3">
+      <Button type="submit" form={formId} disabled={pending} className="w-full">
+        {pending ? "Saving" : "Save changes"}
+      </Button>
+      {saved && (
+        <p role="status" className="flex items-start gap-3 text-[15px] leading-[1.7] font-light">
+          <span aria-hidden="true" className="mt-[11px] size-2 flex-none rounded-full bg-pink" />
+          Saved. The shop shows these changes now.
+        </p>
       )}
+    </div>
+  );
+
+  const details = (
+    <div className="flex max-w-[420px] flex-col gap-6">
+      <ArchPreviews slug={slug} photoUrl={photos[0]?.url} tint={tintColor(values.tint)} />
+      <div className="flex flex-col gap-2.5">
+        <p className="text-xs font-medium tracking-[0.2em] uppercase">Status</p>
+        <SegmentedControl
+          label="Status"
+          describedBy={error("status") ? id("status") : undefined}
+          options={STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] }))}
+          value={values.status as Status}
+          onChange={(status) => {
+            // A Product with no photo and no built-in artwork has to stay Hidden.
+            if (status !== "hidden" && !canLeaveHidden) {
+              setStatusRefused(true);
+              return;
+            }
+            setStatusRefused(false);
+            set("status", status);
+          }}
+        />
+        <FieldError id={id("status")}>{error("status") ?? (statusRefused ? NO_IMAGE_MESSAGE : undefined)}</FieldError>
+        {!canLeaveHidden && !statusRefused && !error("status") && (
+          <p className="text-[13px] font-light text-muted">{NO_IMAGE_MESSAGE}</p>
+        )}
+      </div>
+      <div className="max-lg:hidden">{save}</div>
+      {duplicate}
+    </div>
+  );
+
+  return (
+    <AdminColumns details={details} bar={save}>
+      <div className="flex flex-col gap-12">
+        {heading}
+    <form
+      id={formId}
+      onSubmit={submit}
+      noValidate
+      // Keep a focused field clear of the bottom bar.
+      className="flex max-w-[760px] flex-col gap-14 max-lg:[&_button]:scroll-mb-32 max-lg:[&_input]:scroll-mb-32 max-lg:[&_textarea]:scroll-mb-32"
+    >
+      <ErrorSummary
+        ref={summaryRef}
+        before="saving"
+        errors={errorEntries.map(([path, message]) => ({ id: id(path), label: describeField(path), message }))}
+      />
       {formError && (
         <p role="alert" className="text-[15px] font-normal text-rose">
           {formError}
@@ -207,7 +244,7 @@ export function ProductEditForm({
           value={values.ingredients}
           onChange={(e) => set("ingredients", e.target.value)}
           error={error("ingredients")}
-          hint="Leave this empty to show the placeholder on the Product page."
+          hint="Leave this empty and the Product page says that no list has been written."
         />
         <TextField
           id={id("badge")}
@@ -283,7 +320,6 @@ export function ProductEditForm({
           productId={productId}
           productName={values.name}
           tint={tintColor(values.tint)}
-          hasArtwork={hasArtwork}
           photos={photos}
           onChange={(next) => {
             setPhotos(next);
@@ -292,28 +328,7 @@ export function ProductEditForm({
         />
       </Section>
 
-      <Section title="Status and address">
-        <div className="flex flex-col gap-2.5">
-          <SegmentedControl
-            label="Status"
-            describedBy={error("status") ? id("status") : undefined}
-            options={STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] }))}
-            value={values.status as Status}
-            onChange={(status) => {
-              // A Product with no photo and no built-in artwork has to stay Hidden.
-              if (status !== "hidden" && !canLeaveHidden) {
-                setStatusRefused(true);
-                return;
-              }
-              setStatusRefused(false);
-              set("status", status);
-            }}
-          />
-          <FieldError id={id("status")}>{error("status") ?? (statusRefused ? NO_IMAGE_MESSAGE : undefined)}</FieldError>
-          {!canLeaveHidden && !statusRefused && !error("status") && (
-            <p className="text-[13px] font-light text-muted">{NO_IMAGE_MESSAGE}</p>
-          )}
-        </div>
+      <Section title="Address">
         <div className="flex flex-col gap-2">
           <p className="text-xs font-medium tracking-[0.2em] uppercase">Slug</p>
           <p className="text-[17px] font-light break-all">
@@ -483,23 +498,9 @@ export function ProductEditForm({
         </Button>
       </Section>
 
-      <div className="flex flex-col gap-5 border-t border-line pt-8">
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
-          <Button type="submit" disabled={pending}>
-            {pending ? "Saving" : "Save changes"}
-          </Button>
-          <TextLink href={INVENTORY_PATH} className="inline-flex h-11 items-center">
-            Back to Inventory
-          </TextLink>
-        </div>
-        {saved && (
-          <p role="status" className="flex items-start gap-3 text-[15px] leading-[1.7] font-light">
-            <span aria-hidden="true" className="mt-[11px] size-2 flex-none rounded-full bg-pink" />
-            Saved. The shop shows these changes now.
-          </p>
-        )}
-      </div>
     </form>
+      </div>
+    </AdminColumns>
   );
 }
 

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isApprovedAdmin } from "@/lib/admin";
-import { INVENTORY_PATH, SIGN_IN_PATH } from "@/lib/admin-paths";
+import { OVERVIEW_PATH, SIGN_IN_PATH } from "@/lib/admin-paths";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (signedInAs && (await isApprovedAdmin(signedInAs))) {
-    return NextResponse.redirect(new URL(INVENTORY_PATH, request.url));
+    return NextResponse.redirect(new URL(OVERVIEW_PATH, request.url));
   }
 
   if (signedInAs) await supabase.auth.signOut({ scope: "local" });

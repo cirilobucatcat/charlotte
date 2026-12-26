@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, type Request } from "@playwright/test";
 
 /*
  * What a customer sees with the starting data. These are written out here on
@@ -41,10 +41,45 @@ export async function hydrated(locator: Locator) {
     .toBe(true);
 }
 
+/**
+ * Wait until the server has answered everything the page has asked for, link prefetches included,
+ * and it has asked for nothing new for half a second. Called before every change to the catalogue:
+ * Next.js dates a cached page when it is written, so one still being rebuilt from the old data when
+ * the data changes can look fresh and stay stale (README, Testing). Not `networkidle`: it says
+ * nothing about a move inside the app, and some prefetches' bodies never finish, so it may not come.
+ */
+export async function settle(page: Page) {
+  let last: Request | undefined;
+  await expect
+    .poll(
+      async () => {
+        const requests = await page.requests();
+        await Promise.all(requests.map((request) => request.response()));
+        const quiet = requests.at(-1) === last;
+        last = requests.at(-1);
+        return quiet;
+      },
+      { intervals: [500] },
+    )
+    .toBe(true);
+}
+
+/** Click a control that changes what the shop shows. */
+export async function change(page: Page, locator: Locator) {
+  await settle(page);
+  await press(locator);
+}
+
 /** Click a control once React is ready for it. */
 export async function press(locator: Locator) {
   await hydrated(locator);
   await locator.click();
+}
+
+/** At least 44px tall, so it can be tapped. */
+export async function expectTouchTarget(locator: Locator) {
+  await expect(locator).toBeVisible();
+  expect((await locator.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 }
 
 /** The "Signature cakes" section of the home page. */
@@ -89,18 +124,14 @@ export const addToBagButton = (page: Page) => page.getByRole("button", { name: /
 /** Choose options on a cake's page. Leave a field out to keep its default. */
 export async function chooseOptions(
   page: Page,
-  options: { size?: string; sponge?: string; message?: string; date?: string },
+  options: { size?: string; sponge?: string; message?: string },
 ) {
-  const { size, sponge, message, date } = options;
+  const { size, sponge, message } = options;
   if (size) await press(page.getByRole("group", { name: "Size" }).getByRole("button", { name: new RegExp(`^${size}`) }));
   if (sponge) await press(page.getByRole("group", { name: "Sponge" }).getByRole("button", { name: sponge }));
   if (message) {
     await hydrated(page.getByLabel("Message on the cake"));
     await page.getByLabel("Message on the cake").fill(message);
-  }
-  if (date) {
-    await hydrated(page.getByLabel("Date"));
-    await page.getByLabel("Date").fill(date);
   }
 }
 
@@ -108,12 +139,23 @@ export async function chooseOptions(
 export const headerBag = (page: Page, count: number) =>
   page.getByRole("banner").getByRole("link", { name: `Bag, ${count} ${count === 1 ? "item" : "items"}` });
 
-/** The Pickup / Delivery toggle on the Bag page. */
-export const fulfilment = (page: Page, option: "Pickup" | "Delivery", state: { pressed?: boolean } = {}) =>
-  page.getByRole("group", { name: "Pickup or delivery" }).getByRole("button", { name: option, ...state });
+/** The Collection / Delivery toggle on the Bag page. */
+export const fulfilment = (page: Page, option: "Collection" | "Delivery", state: { pressed?: boolean } = {}) =>
+  page.getByRole("group", { name: "Collection or delivery" }).getByRole("button", { name: option, ...state });
 
 /** The order summary panel on the Bag page. */
 export const summary = (page: Page) => page.getByRole("complementary", { name: "Order summary" });
 
 /** One Bag line, found by its Product name. */
 export const bagLine = (page: Page, name: string) => page.getByRole("listitem").filter({ hasText: name });
+
+/** Choose the first day and the first Time window the shop offers. Returns the day's label. */
+export async function chooseFirstTime(page: Page) {
+  // Next.js keeps the page just left mounted but hidden, and it may have the same fields.
+  const date = page.getByLabel("Date", { exact: true }).filter({ visible: true });
+  await hydrated(date);
+  await expect(date.locator("option")).not.toHaveCount(1);
+  await date.selectOption({ index: 1 });
+  await page.getByLabel("Time", { exact: true }).filter({ visible: true }).selectOption({ label: "10:00 – 12:00" });
+  return (await date.locator("option:checked").textContent()) ?? "";
+}

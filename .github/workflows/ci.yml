@@ -22,6 +22,10 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       # Lets the browser tests refresh the storefront's cache after changing data.
       REVALIDATE_TOKEN: ci-revalidate-token
+      # Stripe test-mode keys, for the payment journeys. Without them (a fork's pull request, or before
+      # the secrets are added) those journeys are skipped, and the step below says so.
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+      STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_TEST_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@v7
 
@@ -62,6 +66,14 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+      # Order creation, amounts and retention, against the database with a stand-in for Stripe.
+      - name: Database tests
+        run: npm run test:db
+
+      - name: Note skipped payment journeys
+        if: env.STRIPE_SECRET_KEY == '' || env.STRIPE_PUBLISHABLE_KEY == ''
+        run: echo "::warning title=Payment journeys skipped::Stripe test keys are not set, so no test card was paid in this run."
 
       - name: Install browsers
         run: npx playwright install --with-deps chromium webkit

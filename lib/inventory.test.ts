@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupInventory, lowestSize } from "./inventory";
+import { filterInventory, groupInventory, lowestSize } from "./inventory";
 
 describe("lowestSize", () => {
   it("is the cheapest Size wherever it sits", () => {
@@ -92,5 +92,33 @@ describe("groupInventory", () => {
       ],
     );
     expect(category.products.map((p) => p.photoUrl)).toEqual([null, "http://x/y.jpg"]);
+  });
+});
+
+describe("searching Products in Inventory", () => {
+  const named = (id: string, name: string) => ({
+    id,
+    slug: id,
+    name,
+    status: "hidden" as const,
+    tint: "lemon",
+    sizeCount: 0,
+    fromPriceCents: null,
+    fromIsSample: false,
+    photoUrl: null,
+  });
+  const categories = [
+    { id: "a", name: "Cakes", hidden: false, products: [named("1", "Lemon Lavender"), named("2", "Midnight Chocolate")] },
+    { id: "b", name: "Petits gâteaux", hidden: true, products: [named("3", "Citron Gâteau")] },
+  ];
+  const names = (query: string) => filterInventory(categories, query).flatMap((c) => c.products.map((p) => p.name));
+
+  it("keeps the Products whose name matches, Hidden ones included, and drops empty Categories", () => {
+    expect(names("gateau")).toEqual(["Citron Gâteau"]);
+    expect(filterInventory(categories, "lemon").map((c) => c.name)).toEqual(["Cakes"]);
+  });
+
+  it("keeps everything for an empty search", () => {
+    expect(filterInventory(categories, "  ")).toEqual(categories);
   });
 });

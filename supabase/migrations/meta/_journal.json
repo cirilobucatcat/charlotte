@@ -36,6 +36,41 @@
       "when": 1796011017852,
       "tag": "20261130035657_photo_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798273798859,
+      "tag": "20261226082958_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798273799160,
+      "tag": "20261226082959_order_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798275616279,
+      "tag": "20261226090016_order_refunds",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798275618571,
+      "tag": "20261226090018_sample_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798276701915,
+      "tag": "20261226091821_starting_ingredients",
+      "breakpoints": true
     }
   ]
 }

@@ -4,25 +4,25 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo } from "react";
 import type { Artwork } from "@/lib/artwork";
-import { resolveBag, type BagCatalogue, type Fulfilment, type ResolvedLine } from "@/lib/bag";
+import { FULFILMENT_OPTIONS, resolveBag, type BagCatalogue, type ResolvedLine } from "@/lib/bag";
 import { tintColor } from "@/lib/catalogue";
 import { useCart } from "@/lib/cart";
-import { formatDate, formatPrice, pluralize } from "@/lib/format";
-import { ArrowLeftIcon, ArrowRightIcon, CalendarIcon, ChevronRightIcon } from "./icons";
+import { formatPrice, pluralize } from "@/lib/format";
+import { ArrowLeftIcon, ArrowRightIcon, CalendarIcon } from "./icons";
 import { MiniCake } from "./illustrations/CardCake";
+import { OrderTotals } from "./OrderTotals";
 import { QuantityStepper } from "./QuantityStepper";
+import { ScheduleFields } from "./ScheduleFields";
 import { SegmentedControl } from "./SegmentedControl";
-
-const modes: { value: Fulfilment; label: string }[] = [
-  { value: "pickup", label: "Pickup" },
-  { value: "delivery", label: "Delivery" },
-];
 
 /** How a visible Product looks in the bag: its Tint's hex colour and its mini cake. */
 export type BagAppearance = Record<string, { tint: string; thumb: Artwork["thumb"]; image?: string }>;
 
 /** Used behind the mini arch of a line whose Product is no longer shown. */
 const NO_TINT = tintColor("strawberry");
+
+const checkoutClasses =
+  "mt-1.5 flex h-[58px] cursor-pointer items-center justify-center gap-3 rounded-full bg-ink text-[13px] font-medium uppercase tracking-[0.18em] text-ground transition-colors hover:bg-rose disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-ink";
 
 function describe(parts: (string | false | undefined)[]) {
   return parts.filter(Boolean).join(" · ");
@@ -53,9 +53,8 @@ function BagLine({ resolved, appearance }: { resolved: ResolvedLine; appearance:
         resolved.size.label,
         ...resolved.optionNames,
         line.message && `“${line.message}”`,
-        line.date && formatDate(line.date),
       ])
-    : describe([line.message && `“${line.message}”`, line.date && formatDate(line.date)]);
+    : describe([line.message && `“${line.message}”`]);
 
   return (
     <li className="flex gap-4 border-t border-line py-[18px]">
@@ -129,7 +128,7 @@ export function BagView({ catalogue, appearance }: { catalogue: BagCatalogue; ap
             Your <em className="text-rose">bag</em>
           </h1>
 
-          <SegmentedControl label="Pickup or delivery" options={modes} value={mode} onChange={setMode} />
+          <SegmentedControl label="Collection or delivery" options={FULFILMENT_OPTIONS} value={mode} onChange={setMode} />
 
           {hydrated && items.length > 0 && (
             <ul className="flex flex-col">
@@ -151,42 +150,31 @@ export function BagView({ catalogue, appearance }: { catalogue: BagCatalogue; ap
             </div>
           )}
 
-          <div className="flex items-center gap-3.5 border-y border-line py-[18px]">
-            <CalendarIcon size={22} />
-            <span className="flex flex-1 flex-col gap-0.5">
-              <span className="text-[11px] font-medium uppercase tracking-[0.18em]">
-                {delivery ? "Delivery slot" : "Collection time"}
-              </span>
-              <span className="text-sm font-light text-muted">[Choose a date &amp; time]</span>
-            </span>
-            <ChevronRightIcon size={16} />
-          </div>
+          <section aria-labelledby="bag-time" className="flex flex-col gap-4 border-y border-line py-[18px]">
+            <h2 id="bag-time" className="flex items-center gap-3.5 text-[11px] font-medium uppercase tracking-[0.18em]">
+              <CalendarIcon size={22} />
+              {delivery ? "Delivery time" : "Collection time"}
+            </h2>
+            <ScheduleFields />
+          </section>
         </div>
 
         <aside
           aria-label="Order summary"
           className="sticky bottom-[82px] z-10 -mx-(--gutter) mt-1 flex flex-col gap-2.5 rounded-t-[28px] bg-pink px-[22px] pt-[26px] pb-7 text-ink md:top-[calc(var(--header-h)+2rem)] md:bottom-auto md:mx-0 md:mt-[72px] md:rounded-[28px] md:p-8"
         >
-          <div className="flex justify-between text-[15px]">
-            <span>Subtotal</span>
-            <span>{formatPrice(subtotalCents)}</span>
-          </div>
-          <div className="flex justify-between text-[15px]">
-            <span>{delivery ? "Delivery" : "Collection"}</span>
-            <span>{delivery ? formatPrice(feeCents) : "Complimentary"}</span>
-          </div>
-          <div className="flex items-baseline justify-between border-t border-ink/25 pt-2.5">
-            <span className="text-xs font-medium uppercase tracking-[0.2em]">Total</span>
-            <span className="font-serif text-[38px] leading-none">{formatPrice(totalCents)}</span>
-          </div>
-          <button
-            type="button"
-            disabled={!canCheckout}
-            className="mt-1.5 flex h-[58px] cursor-pointer items-center justify-center gap-3 rounded-full bg-ink text-[13px] font-medium uppercase tracking-[0.18em] text-ground transition-colors hover:bg-rose disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-ink"
-          >
-            Checkout
-            <ArrowRightIcon size={18} />
-          </button>
+          <OrderTotals fulfilment={mode} subtotalCents={subtotalCents} feeCents={feeCents} totalCents={totalCents} />
+          {canCheckout ? (
+            <Link href="/checkout" className={checkoutClasses}>
+              Checkout
+              <ArrowRightIcon size={18} />
+            </Link>
+          ) : (
+            <button type="button" disabled className={checkoutClasses}>
+              Checkout
+              <ArrowRightIcon size={18} />
+            </button>
+          )}
         </aside>
       </div>
     </div>

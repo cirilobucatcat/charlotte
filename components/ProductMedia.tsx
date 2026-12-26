@@ -14,6 +14,7 @@ export function ProductMedia({
   tint,
   image,
   alt = "",
+  ratio = "aspect-3/4",
   className,
   sizes = "(min-width: 768px) 320px, 50vw",
 }: {
@@ -23,12 +24,14 @@ export function ProductMedia({
   image?: string;
   /** The photo's alt text; empty when the surrounding link already names the Product. */
   alt?: string;
+  /** The arch's shape: the card's 3/4, or the product page's 4/5. */
+  ratio?: "aspect-3/4" | "aspect-4/5";
   className?: string;
   sizes?: string;
 }) {
   const { illustration } = getArtwork(slug);
   return (
-    <Arch className={cn("aspect-3/4", className)} style={{ backgroundColor: tint }}>
+    <Arch className={cn(ratio, className)} style={{ backgroundColor: tint }}>
       {image ? (
         <Image src={image} alt={alt} fill sizes={sizes} className="object-cover object-bottom" />
       ) : (

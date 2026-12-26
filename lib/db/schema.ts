@@ -1,5 +1,21 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, integer, pgEnum, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { FULFILMENTS, type Fulfilment } from "../bag";
+import type { OrderLine } from "../checkout";
+import { ORDER_STAGES } from "../order-stages";
 
 /*
  * The catalogue. Row Level Security is on for every table and there are no
@@ -103,4 +119,105 @@ export const admins = pgTable(
     email: text().primaryKey(),
   },
   (t) => [check("admins_email_normalised", sql`${t.email} = lower(btrim(${t.email}))`)],
+).enableRLS();
+
+/*
+ * Orders (ADR-0005). An Order exists only once Stripe has confirmed its payment, and keeps its own
+ * copy of everything it was bought with: nothing here refers to the catalogue's rows. It holds
+ * contact details, so like every table it has Row Level Security on and no policies.
+ */
+export const fulfilment = pgEnum("fulfilment", FULFILMENTS);
+export const orderStage = pgEnum("order_stage", ORDER_STAGES);
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** The Order number Customers see. It is guessable, so it opens nothing. */
+    number: integer().notNull().generatedAlwaysAsIdentity({ startWith: 1001 }).unique(),
+    /** The confirmation page's address: random, and the only way in without signing in. */
+    token: text().notNull().unique(),
+    stage: orderStage().notNull().default("new"),
+    /** A made-up Order: it has no payment in Stripe and the 30-day deletion skips it. */
+    isSample: boolean("is_sample").notNull().default(false),
+    /** The checkout this was paid through. Unique, so one payment can never make two Orders. */
+    checkoutId: uuid("checkout_id").unique(),
+    paymentIntentId: text("payment_intent_id").unique(),
+    customerName: text("customer_name").notNull(),
+    email: text().notNull(),
+    phone: text().notNull(),
+    fulfilment: fulfilment().notNull(),
+    /** For Delivery only. */
+    address: text(),
+    date: date({ mode: "string" }).notNull(),
+    /** The hour the two-hour Time window starts. */
+    windowStart: smallint("window_start").notNull(),
+    subtotalCents: integer("subtotal_cents").notNull(),
+    deliveryFeeCents: integer("delivery_fee_cents").notNull(),
+    totalCents: integer("total_cents").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * Set before Stripe is asked to refund, and cleared if Stripe refuses. While it is set and the
+     * Order is not Cancelled, the money may already be back, so it can only be Cancelled.
+     */
+    refundRequestedAt: timestamp("refund_requested_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("orders_created_at_idx").on(t.createdAt),
+    check("orders_paid_or_sample", sql`${t.isSample} or ${t.paymentIntentId} is not null`),
+    check("orders_delivery_address", sql`${t.fulfilment} <> 'delivery' or ${t.address} is not null`),
+    check("orders_window_start", sql`${t.windowStart} in (10, 12, 14, 16)`),
+    check("orders_total", sql`${t.totalCents} = ${t.subtotalCents} + ${t.deliveryFeeCents}`),
+  ],
+).enableRLS();
+
+export const orderLines = pgTable(
+  "order_lines",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    /** Where the line came from. Display only: the Product may since have changed or been hidden. */
+    productSlug: text("product_slug").notNull(),
+    productName: text("product_name").notNull(),
+    sizeLabel: text("size_label").notNull(),
+    sizeDetail: text("size_detail").notNull(),
+    options: jsonb().$type<OrderLine["options"]>().notNull(),
+    message: text().notNull(),
+    qty: integer().notNull(),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+  },
+  (t) => [index("order_lines_order_id_idx").on(t.orderId), check("order_lines_qty", sql`${t.qty} between 1 and 9`)],
+).enableRLS();
+
+/** What one payment is for, fixed when the payment is created. */
+export type CheckoutSnapshot = {
+  customerName: string;
+  email: string;
+  phone: string;
+  fulfilment: Fulfilment;
+  address: string | null;
+  date: string;
+  windowStart: number;
+  lines: OrderLine[];
+  subtotalCents: number;
+  deliveryFeeCents: number;
+  totalCents: number;
+};
+
+/**
+ * Checkouts waiting for their payment. Not Orders: one becomes an Order when Stripe says it has been
+ * paid, and is removed in the same transaction. Unpaid ones are deleted after a few days.
+ */
+export const checkouts = pgTable(
+  "checkouts",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    paymentIntentId: text("payment_intent_id").unique(),
+    snapshot: jsonb().$type<CheckoutSnapshot>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("checkouts_created_at_idx").on(t.createdAt)],
 ).enableRLS();
