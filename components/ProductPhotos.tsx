@@ -9,7 +9,7 @@ import {
   requestPhotoUpload,
   savePhotoAlt,
   type PhotosResult,
-} from "@/app/admin/inventory/actions";
+} from "@/app/admin/(frame)/inventory/actions";
 import { FULL_MESSAGE, MAX_PHOTOS, PHOTO_TYPES, TOO_BIG_MESSAGE, WRONG_TYPE_MESSAGE, validatePhotoFile, type PhotoView } from "@/lib/photos";
 import { Arch } from "./Arch";
 import { FieldError } from "./FormFields";
@@ -22,16 +22,13 @@ const rowButton =
  * A Product's photos on the edit page: add (up to four), reorder, remove and write alt text. Each
  * change is saved straight away, apart from the rest of the form: the file goes from the browser
  * directly to Storage (a server action only checks the Admin and hands out a one-time address),
- * and removing a photo deletes its stored file. The first photo is the main image.
- *
- * The live preview frames the main photo as the shop does: filling the arch from the bottom centre,
- * on the Product's Tint, once as the 3/4 card and once as the 4/5 product page.
+ * and removing a photo deletes its stored file. The first photo is the main image, shown live by
+ * `ArchPreviews`.
  */
 export function ProductPhotos({
   productId,
   productName,
   tint,
-  hasArtwork,
   photos,
   onChange,
 }: {
@@ -40,7 +37,6 @@ export function ProductPhotos({
   productName: string;
   /** The Tint's hex colour. */
   tint: string;
-  hasArtwork: boolean;
   photos: PhotoView[];
   onChange: (photos: PhotoView[]) => void;
 }) {
@@ -112,15 +108,8 @@ export function ProductPhotos({
     }
   }
 
-  const main = photos[0];
-
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-end gap-8">
-        <Preview label="Card" ratio="aspect-3/4" width="w-[180px]" photoUrl={main?.url} tint={tint} fallback={hasArtwork ? "Built-in artwork" : "No photo yet"} />
-        <Preview label="Product page" ratio="aspect-4/5" width="w-[220px]" photoUrl={main?.url} tint={tint} fallback={hasArtwork ? "Built-in artwork" : "No photo yet"} />
-      </div>
-
       {photos.length > 0 && (
         <ol className="flex flex-col">
           {photos.map((photo, i) => {
@@ -226,25 +215,37 @@ export function ProductPhotos({
   );
 }
 
+/**
+ * The live preview: the main photo framed as the shop does, filling the arch from the bottom centre
+ * on the Product's Tint, once as the 3/4 card and once as the 4/5 product page.
+ */
+export function ArchPreviews({ photoUrl, tint, hasArtwork }: { photoUrl?: string; tint: string; hasArtwork: boolean }) {
+  const fallback = hasArtwork ? "Built-in artwork" : "No photo yet";
+  return (
+    <div className="grid max-w-[360px] grid-cols-2 items-end gap-4">
+      <Preview label="Card" ratio="aspect-3/4" photoUrl={photoUrl} tint={tint} fallback={fallback} />
+      <Preview label="Product page" ratio="aspect-4/5" photoUrl={photoUrl} tint={tint} fallback={fallback} />
+    </div>
+  );
+}
+
 /** One arch of the live preview: the main photo as the shop frames it, or what stands in for it. */
 function Preview({
   label,
   ratio,
-  width,
   photoUrl,
   tint,
   fallback,
 }: {
   label: string;
   ratio: string;
-  width: string;
   photoUrl?: string;
   tint: string;
   fallback: string;
 }) {
   return (
     <figure className="m-0 flex flex-col gap-2.5">
-      <Arch className={`${ratio} ${width}`} style={{ backgroundColor: tint }}>
+      <Arch className={`${ratio} w-full`} style={{ backgroundColor: tint }}>
         {photoUrl ? (
           <Image src={photoUrl} alt="" fill sizes="220px" className="object-cover object-bottom" />
         ) : (

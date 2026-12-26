@@ -103,8 +103,8 @@ test.describe("Layouts", () => {
     await page.goto("/admin/sign-in");
     await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
 
-    await expect(page.getByRole("link", { name: "Inventory" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Charlotte" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Charlotte's admin" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Charlotte", exact: true })).toHaveCount(0);
     await expect(page.getByRole("navigation")).toHaveCount(0);
     await expect(page.getByRole("contentinfo")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Skip to content" })).toHaveCount(0);
