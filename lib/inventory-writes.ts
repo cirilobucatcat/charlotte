@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, eq, max } from "drizzle-orm";
+import { moveId, type CategoryInput } from "./categories";
 import { db } from "./db/client";
-import { choiceGroups, options, productPhotos, products, sizes } from "./db/schema";
+import { categories, choiceGroups, options, productPhotos, products, sizes } from "./db/schema";
 import { isId } from "./inventory-data";
 import { copyName } from "./product-form";
 import { uniqueSlug } from "./slug";
@@ -189,4 +190,100 @@ export async function setPhotoAlt(productId: string, photoId: string, alt: strin
     .where(and(eq(productPhotos.id, photoId), eq(productPhotos.productId, productId)))
     .returning({ id: productPhotos.id });
   return updated.length > 0;
+}
+
+/* Categories and ordering */
+
+function isForeignKeyViolation(error: unknown): boolean {
+  const e = error as { code?: string; cause?: { code?: string } } | null;
+  return (e?.code ?? e?.cause?.code) === "23503";
+}
+
+/** Makes a Category at the end of the list. It starts shown. */
+export async function createCategory(input: CategoryInput): Promise<string> {
+  return db.transaction(async (tx) => {
+    const [last] = await tx.select({ value: max(categories.position) }).from(categories);
+    const [created] = await tx
+      .insert(categories)
+      .values({ name: input.name, shortName: input.shortName, position: (last?.value ?? -1) + 1 })
+      .returning({ id: categories.id });
+    return created.id;
+  });
+}
+
+/** Renames a Category (either name). False when there is no such Category. */
+export async function updateCategory(id: string, input: CategoryInput): Promise<boolean> {
+  if (!isId(id)) return false;
+  const updated = await db
+    .update(categories)
+    .set({ name: input.name, shortName: input.shortName })
+    .where(eq(categories.id, id))
+    .returning({ id: categories.id });
+  return updated.length > 0;
+}
+
+/** Hides or shows a Category. Its Products keep their own Status. False when there is no such Category. */
+export async function setCategoryHidden(id: string, hidden: boolean): Promise<boolean> {
+  if (!isId(id)) return false;
+  const updated = await db.update(categories).set({ hidden }).where(eq(categories.id, id)).returning({ id: categories.id });
+  return updated.length > 0;
+}
+
+/**
+ * Moves a Category a place up or down. The order is read and rewritten here, in one transaction, so
+ * the move applies to what is saved now, not to the order the Admin's page last showed.
+ */
+export async function moveCategory(id: string, direction: "up" | "down"): Promise<boolean> {
+  if (!isId(id)) return false;
+  return db.transaction(async (tx) => {
+    const ids = (await tx.select({ id: categories.id }).from(categories).orderBy(asc(categories.position), asc(categories.id))).map((c) => c.id);
+    if (!ids.includes(id)) return false;
+    for (const [position, categoryId] of moveId(ids, id, direction).entries()) {
+      await tx.update(categories).set({ position }).where(eq(categories.id, categoryId));
+    }
+    return true;
+  });
+}
+
+/**
+ * Deletes a Category, only when no Product belongs to it, Hidden ones included (ADR-0002). The
+ * database refuses too (the foreign key restricts), so two Admins racing cannot orphan a Product.
+ */
+export async function deleteCategory(id: string): Promise<"ok" | "missing" | "not-empty"> {
+  if (!isId(id)) return "missing";
+  try {
+    const [inside] = await db.select({ id: products.id }).from(products).where(eq(products.categoryId, id)).limit(1);
+    if (inside) return "not-empty";
+    const deleted = await db.delete(categories).where(eq(categories.id, id)).returning({ id: categories.id });
+    return deleted.length > 0 ? "ok" : "missing";
+  } catch (error) {
+    if (isForeignKeyViolation(error)) return "not-empty";
+    throw error;
+  }
+}
+
+/**
+ * Moves a Product a place up or down within its Category. Like `moveCategory` it reads the saved
+ * order itself; the Category's row is locked meanwhile so two moves cannot interleave.
+ */
+export async function moveProduct(id: string, direction: "up" | "down"): Promise<boolean> {
+  if (!isId(id)) return false;
+  return db.transaction(async (tx) => {
+    const [product] = await tx.select({ categoryId: products.categoryId }).from(products).where(eq(products.id, id)).limit(1);
+    if (!product) return false;
+    await tx.select({ id: categories.id }).from(categories).where(eq(categories.id, product.categoryId)).for("update");
+
+    const ids = (
+      await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(eq(products.categoryId, product.categoryId))
+        .orderBy(asc(products.position), asc(products.id))
+    ).map((p) => p.id);
+    if (!ids.includes(id)) return false;
+    for (const [position, productId] of moveId(ids, id, direction).entries()) {
+      await tx.update(products).set({ position }).where(eq(products.id, productId));
+    }
+    return true;
+  });
 }
