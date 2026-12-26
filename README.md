@@ -139,10 +139,10 @@ These are not done by the code (the same steps, with more detail, are in [`docs/
 
 1. **Create the Supabase projects** through the Vercel Marketplace: one for production and one for development.
 2. **Connect the environment variables** in Vercel: Production gets the production project's; Preview and Development get the development project's. `DATABASE_URL` must be Supabase's *pooled* (transaction-mode) connection string; the app turns prepared statements off for it.
-3. **Apply the migrations and starting data** to both projects, for example with `npx supabase link --project-ref <ref>` and `npx supabase db push` (once per project). The starting data is part of the migrations. Check the Supabase docs for the current commands.
+3. **Apply the migrations and starting data** to both projects, for example with `npx supabase link --project-ref <ref>` and `npx supabase db push --remote` (once per project). Without `--remote` the CLI works on the local database. The starting data is part of the migrations. Check the Supabase docs for the current commands.
 4. **Add Admin addresses** to the `admins` table in each Supabase project's dashboard (Table editor: one row per address, lower-case). Nobody can sign in to Charlotte's admin until there is a row. The seeded `admin@example.test` exists locally only.
 5. **Set the Site URL and redirect URLs in Supabase Auth** (Authentication, URL configuration) for each project: the Site URL is the site's address, and the redirect URLs must allow `<site address>/admin/confirm` (for the development project, also the Vercel preview addresses, for example `https://*-<team>.vercel.app/admin/confirm`).
-6. **Check Storage.** The `product-photos` bucket (public read, JPEG/PNG/WebP, 5 MB) and its Admin-only write policies come with the migrations; confirm the bucket exists in each project's Storage page after `db push`, and that `SUPABASE_URL` is set in every environment that builds the site, because the build uses it to allow the bucket's images.
+6. **Check Storage.** The `product-photos` bucket (public read, JPEG/PNG/WebP, 5 MB) and its Admin-only write policies come with the migrations; confirm the bucket exists in each project's Storage page after `db push --remote`, and that `SUPABASE_URL` is set in every environment that builds the site, because the build uses it to allow the bucket's images.
 7. **Consider custom SMTP for production** (Authentication, SMTP settings). Supabase's built-in email is heavily rate-limited and meant for trying things out, so sign-in emails may be slow or refused.
 8. **Set `SUPABASE_URL` and `SUPABASE_ANON_KEY`** in Vercel for each environment (the Vercel Marketplace integration may already provide them). Use the project URL and the anon (public) key, never the service-role key.
 9. **Keep "Confirm email" on** in each hosted project (Authentication, Providers, Email; it is the default). The gate trusts a verified email, so an address nobody has confirmed must never count as signed in.
@@ -169,8 +169,7 @@ Below `md` (768px) the mobile layout applies: 2-up cards with a "+" button, a fi
 
 ## Not implemented yet
 
-- Search, account and saved (the buttons have no action)
-- Footer Care links (`href="#"`)
+- Customer accounts and saved Products (by design)
 - Emails and live payments (by design: ADR-0005)
 - Newsletter backend (the form only shows a thank-you)
 

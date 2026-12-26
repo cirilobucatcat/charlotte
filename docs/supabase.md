@@ -72,8 +72,11 @@ These steps are done by a person with access to the accounts, once per project (
    ```bash
    npx supabase login
    npx supabase link --project-ref <ref>   # the project's reference ID
-   npx supabase db push
+   npx supabase db push --remote --dry-run # what would be applied
+   npx supabase db push --remote
    ```
+
+   **`--remote` matters:** without it the current CLI works on the *local* database and can report a hosted project as up to date. `npx supabase migration list --remote` compares the two.
 
    This creates the tables, the starting Products, the `admins` table, the `product-photos` bucket and its policies, and the `is_admin()` function. It does **not** run `seed.sql`, so `admin@example.test` never reaches a hosted project.
 3. **Add Admins.** In the Table editor, open `admins` and add one row per approved address, or run:
@@ -85,18 +88,19 @@ These steps are done by a person with access to the accounts, once per project (
    Addresses must be lower-case and trimmed (a check constraint refuses anything else). Nobody can sign in until there is a row.
 4. **Authentication settings.** Set the Site URL to the site's address, and add `<site address>/admin/confirm` to the redirect URLs (for the development project also the Vercel preview addresses, for example `https://*-<team>.vercel.app/admin/confirm`). Keep **Confirm email** on: the Admin gate trusts a verified email, and `is_admin()` also requires a confirmed address.
 5. **Email delivery.** Supabase's built-in email is heavily rate-limited and meant for trying things out. For production configure custom SMTP, or sign-in links may be slow or refused.
-6. **Storage.** After `db push`, confirm the `product-photos` bucket exists (public, JPEG/PNG/WebP, 5 MB limit).
+6. **Storage.** After `db push --remote`, confirm the `product-photos` bucket exists (public, JPEG/PNG/WebP, 5 MB limit).
 7. **Environment variables** in Vercel (Production gets the production project's; Preview and Development get the development project's): `DATABASE_URL` (the pooled connection string), `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Make sure `SUPABASE_URL` is available at **build** time too. Do not set `REVALIDATE_TOKEN`.
 
 The README's "Handover steps" list the same tasks as a checklist.
 
 ## How the data model is managed
 
-- **`lib/db/schema.ts` is the source of truth.** Edit it, run `npm run db:generate`, and review the SQL it writes into `supabase/migrations`. Commit the migration with the schema change. Apply it locally with `npx supabase db reset`, and to a hosted project with `npx supabase db push`.
+- **`lib/db/schema.ts` is the source of truth.** Edit it, run `npm run db:generate`, and review the SQL it writes into `supabase/migrations`. Commit the migration with the schema change. Apply it locally with `npx supabase db reset`, and to a hosted project with `npx supabase db push --remote`.
 - **Every table has Row Level Security on and no policies**, so the public key reads and writes nothing. Server code connects as the database owner through `DATABASE_URL`. Use `.enableRLS()` on every new table.
-- **Sample Orders are a migration too** (`*_sample_orders.sql`), so hosted projects get them with `supabase db push`. It must stay safe to run again: the browser tests replay it.
+- **Sample Orders are a migration too** (`*_sample_orders.sql`), so hosted projects get them with `supabase db push --remote`. It must stay safe to run again: the browser tests replay it.
 - **Starting data is a migration** (`*_starting_data.sql`): the two Categories and four Products the site launched with, every price a Sample price. It must stay a plain list of `INSERT`s into empty tables, because the browser tests replay it to reset the database. Anything else (Admins, new Categories, edited Products) is data an Admin creates in Inventory or the dashboard, not a migration.
 - **Storage rules are a migration too** (`*_photo_storage.sql`): the bucket, its limits, and policies letting only an approved Admin add, see or remove objects. `public.is_admin()` is a security-definer lookup, because `admins` has no policies of its own.
+- **Made-up ingredient lists are a later migration** (`*_starting_ingredients.sql`): it fills only rows still empty, so hosted projects that already had the starting data get them and an Admin's own list is kept. The browser tests replay it after the starting data.
 - **Order and visibility live in the database.** `categories.position` and `products.position` (within a Category) set the order the storefront shows; `categories.hidden` and a Product's Status decide what customers see. Inventory changes them (`/admin/inventory` and `/admin/inventory/categories`), and each change refreshes the storefront's cached catalogue.
 - **Products are never deleted; Categories only when empty** (ADR-0002). `products.category_id` is `ON DELETE RESTRICT`, so the database refuses to delete a Category that still has Products.
 
@@ -116,4 +120,5 @@ Run `npm run doctor` first. It lists what is reachable and which checks can run 
 | The sign-in link says it is invalid | Open it in the same browser that asked for it, and only once. Ask for a new one. |
 | Signed in but sent back to sign-in | The address is not in `admins` (or has capital letters). Add it lower-case. |
 | Changes made in the dashboard do not show on the shop | The storefront caches the catalogue for up to 5 minutes. Use Inventory (which refreshes it at once), or revalidate the `catalogue` tag. |
-| `supabase db push` asks for a password or fails to link | Run `npx supabase login` and `npx supabase link --project-ref <ref>` again; the password is the one set when the project was created. |
+| `supabase db push --remote` asks for a password or fails to link | Run `npx supabase login` and `npx supabase link --project-ref <ref>` again; the password is the one set when the project was created. |
+| `db push` says a hosted project is up to date, but it has no tables | `--remote` was left off, so the CLI checked the local database. |
