@@ -1,10 +1,12 @@
 import { eq, sql } from "drizzle-orm";
+import Stripe from "stripe";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadCatalogue } from "../catalogue-read";
 import type { CheckoutDetails, CheckoutLine, CheckoutRequest } from "../checkout";
 import { db } from "../db/client";
 import { checkouts, orders, products, sizes } from "../db/schema";
 import type { Payment, PaymentGateway } from "../payments/gateway";
+import { handleStripeWebhook } from "../payments/webhook";
 import { confirmCheckout, confirmPayment, getOrderByToken, startCheckout } from "./checkout";
 
 const { hostname } = new URL(process.env.DATABASE_URL!);
@@ -293,5 +295,47 @@ describe("an Order", () => {
     expect(left).toEqual(["Sample Customer", "recent", "sample"]);
     const jobs = await db.execute(sql`select command from cron.job where jobname = 'delete-old-orders'`);
     expect(jobs).toHaveLength(1);
+  });
+});
+
+describe("Stripe's webhook", () => {
+  const secret = "whsec_test_only";
+
+  function event(paymentIntentId: string, signedWith = secret) {
+    const payload = JSON.stringify({
+      id: "evt_1",
+      object: "event",
+      livemode: false,
+      type: "payment_intent.succeeded",
+      data: { object: { id: paymentIntentId, object: "payment_intent" } },
+    });
+    const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret: signedWith });
+    return new Request("http://localhost/api/stripe/webhook", {
+      method: "POST",
+      headers: { "stripe-signature": signature },
+      body: payload,
+    });
+  }
+
+  it("makes the Order, once, when the browser never came back", async () => {
+    const fake = fakeGateway();
+    const { checkoutId } = await started(fake);
+    fake.pay(checkoutId);
+    for (let delivery = 0; delivery < 2; delivery++) {
+      const response = await handleStripeWebhook(event(`pi_${checkoutId}`), { gateway: fake.gateway, secret });
+      expect(response.status).toBe(200);
+    }
+    expect(await orderCount()).toBe(1);
+  });
+
+  it("refuses a bad signature, and is off without a secret", async () => {
+    const fake = fakeGateway();
+    const { checkoutId } = await started(fake);
+    fake.pay(checkoutId);
+    const forged = event(`pi_${checkoutId}`, "whsec_someone_else");
+    expect((await handleStripeWebhook(forged, { gateway: fake.gateway, secret })).status).toBe(400);
+    const off = event(`pi_${checkoutId}`);
+    expect((await handleStripeWebhook(off, { gateway: fake.gateway, secret: undefined })).status).toBe(404);
+    expect(await orderCount()).toBe(0);
   });
 });
