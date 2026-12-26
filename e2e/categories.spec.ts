@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeDatabase, resetDatabase, setProductStatus } from "./db";
-import { bagLine, filterTabs, gridNames, headerBag, lemon, midnight, petits, press, quickAdd, strawberry, change, settle } from "./helpers";
+import { bagLine, filterTabs, gridNames, headerBag, lemon, midnight, petits, press, quickAdd, strawberry, settle } from "./helpers";
 import { addCategory, categoryNames, categoryRow, chooseProduct, inventoryRow, openCategories, openEditor, saveChanges, signInForTest, statusControl, openAdmin } from "./inventory";
 
 /*
@@ -61,7 +61,7 @@ test.describe("A new Category", () => {
     const form = page.getByRole("form", { name: "Rename Petits gâteaux" });
     await form.getByLabel("Name", { exact: true }).fill("Little cakes");
     await form.getByLabel("Short name").fill("Little");
-    await change(page, form.getByRole("button", { name: "Save names" }));
+    await form.getByRole("button", { name: "Save names" }).click();
     await expect(categoryRow(page, "Little cakes")).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "Little cakes saved." })).toBeVisible();
 
@@ -77,7 +77,7 @@ test.describe("Reordering", () => {
     await signInForTest(page, testInfo);
     await openCategories(page);
 
-    await change(page, page.getByRole("button", { name: "Move Petits gâteaux up" }));
+    await press(page.getByRole("button", { name: "Move Petits gâteaux up" }));
     await expect(categoryNames(page)).toHaveText(["Petits gâteaux", "Signature cakes"]);
     // The first cannot go further up, the last cannot go further down.
     await expect(page.getByRole("button", { name: "Move Petits gâteaux up" })).toBeDisabled();
@@ -95,7 +95,7 @@ test.describe("Reordering", () => {
     await openAdmin(page);
     await expect(page.getByRole("heading", { level: 3 })).toHaveText([strawberry.name, midnight.name, lemon.name, petits.name]);
 
-    await change(page, page.getByRole("button", { name: `Move ${lemon.name} up` }));
+    await press(page.getByRole("button", { name: `Move ${lemon.name} up` }));
     await expect(page.getByRole("heading", { level: 3 })).toHaveText([strawberry.name, lemon.name, midnight.name, petits.name]);
     // A Product moves only within its own Category: the first of a Category cannot go up into another.
     await expect(page.getByRole("button", { name: `Move ${strawberry.name} up` })).toBeDisabled();
@@ -121,7 +121,7 @@ test.describe("Hiding a Category", () => {
     await settle(page);
 
     await openCategories(page);
-    await change(page, page.getByRole("button", { name: "Hide Signature cakes" }));
+    await press(page.getByRole("button", { name: "Hide Signature cakes" }));
     await expect(page.getByRole("button", { name: "Show Signature cakes" })).toBeVisible();
     await expect(categoryRow(page, "Signature cakes")).toContainText("Hidden");
 
@@ -145,7 +145,7 @@ test.describe("Hiding a Category", () => {
 
     // Showing it again restores everything, including the Bag line.
     await openCategories(page);
-    await change(page, page.getByRole("button", { name: "Show Signature cakes" }));
+    await press(page.getByRole("button", { name: "Show Signature cakes" }));
     await expect(page.getByRole("button", { name: "Hide Signature cakes" })).toBeVisible();
 
     await page.goto("/");
@@ -163,7 +163,6 @@ test.describe("Hiding a Category", () => {
 test.describe("Deleting a Category", () => {
   test("is blocked while Products belong to it, Hidden ones included, and says why", async ({ page }, testInfo) => {
     await signInForTest(page, testInfo);
-    await settle(page);
     await setProductStatus(midnight.slug, "hidden");
     await openCategories(page);
 
@@ -179,12 +178,12 @@ test.describe("Deleting a Category", () => {
     await openCategories(page);
     await addCategory(page, "Cupcakes");
 
-    await change(page, page.getByRole("button", { name: "Delete Cupcakes" }));
+    await press(page.getByRole("button", { name: "Delete Cupcakes" }));
     // Keeping it leaves it alone.
     await page.getByRole("button", { name: "Keep" }).click();
     await expect(categoryRow(page, "Cupcakes")).toBeVisible();
 
-    await change(page, page.getByRole("button", { name: "Delete Cupcakes" }));
+    await press(page.getByRole("button", { name: "Delete Cupcakes" }));
     await press(page.getByRole("button", { name: "Confirm delete Cupcakes" }));
     await expect(categoryNames(page)).toHaveText(["Signature cakes", "Petits gâteaux"]);
   });

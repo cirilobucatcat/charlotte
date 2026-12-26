@@ -42,17 +42,14 @@ export async function hydrated(locator: Locator) {
 }
 
 /**
- * Wait for the page's own requests, link prefetches included, before changing the catalogue or
- * leaving the shop to change it. Next.js dates a cached page when it is written, so one still being
- * rebuilt from the old data when the data changes can look fresh and stay stale (see README,
- * Testing). `networkidle` covers what a full page load started, not a move inside the app.
+ * On a shop page, wait for its requests, link prefetches included, before changing the catalogue or
+ * leaving for Charlotte's admin to change it. Next.js dates a cached page when it is written, so one
+ * still being rebuilt from the old data when the data changes can look fresh and stay stale (README,
+ * Testing). It covers what a full page load started, not a move inside the app. An admin page is
+ * never waited on: its prefetches of the shop stay open, so `networkidle` never comes.
  */
-export const settle = (page: Page) => page.waitForLoadState("networkidle");
-
-/** Click a control that changes what the shop shows. */
-export async function change(page: Page, locator: Locator) {
-  await settle(page);
-  await press(locator);
+export async function settle(page: Page) {
+  if (!new URL(page.url()).pathname.startsWith("/admin")) await page.waitForLoadState("networkidle");
 }
 
 /** Click a control once React is ready for it. */

@@ -1,6 +1,6 @@
 import { crc32, deflateSync } from "node:zlib";
 import { expect, type Page } from "@playwright/test";
-import { hydrated, settle } from "./helpers";
+import { hydrated } from "./helpers";
 
 /** A small solid-colour PNG, so a journey can upload a real photo without a file in the repo. */
 export function solidPng(red: number, green: number, blue: number, size = 16): Buffer {
@@ -36,7 +36,6 @@ export const photoRow = (page: Page, n: number) => page.getByRole("group", { nam
 export async function choosePhoto(page: Page, file: PhotoFile) {
   const input = page.getByLabel("Add a photo");
   await hydrated(input);
-  await settle(page);
   await input.setInputFiles(file);
 }
 
