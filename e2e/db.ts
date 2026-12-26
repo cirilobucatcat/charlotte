@@ -70,6 +70,37 @@ export async function removeAdmin(email: string) {
   await sql().unsafe(`delete from admins where email = ${literal(email)}`);
 }
 
+/** Remove every Order and unpaid checkout, so a journey can count the ones it makes. */
+export async function deleteOrders() {
+  await sql().unsafe("truncate table order_lines, orders, checkouts");
+}
+
+/** The totals, in cents, of the Orders placed under an email address. */
+export async function orderTotals(email: string): Promise<number[]> {
+  const rows = await sql().unsafe(`select total_cents from orders where email = ${literal(email)}`);
+  return rows.map((row) => row.total_cents as number);
+}
+
+/**
+ * Write one paid-looking Delivery Order straight into the database, as a confirmed checkout would
+ * leave it, for the journeys about its confirmation page. No payment is involved.
+ */
+export async function insertOrder(order: { token: string; checkoutId: string; email: string }) {
+  const [{ id, number }] = await sql().unsafe(`
+    insert into orders (token, checkout_id, payment_intent_id, customer_name, email, phone, fulfilment,
+      address, date, window_start, subtotal_cents, delivery_fee_cents, total_cents)
+    values (${literal(order.token)}, ${literal(order.checkoutId)}, ${literal(`pi_e2e_${order.checkoutId}`)},
+      'Sample Customer', ${literal(order.email)}, '0900 000 0000', 'delivery', '1 Example Street',
+      '2027-06-15', 14, 6400, 800, 7200)
+    returning id, number`);
+  await sql().unsafe(`
+    insert into order_lines (order_id, position, product_slug, product_name, size_label, size_detail, options,
+      message, qty, unit_price_cents)
+    values (${literal(id)}, 0, 'strawberry-charlotte', 'Strawberry Charlotte', '8″', 'Serves 10–12',
+      '[{"group":"Sponge","option":"Dark chocolate"}]', 'Happy birthday, Mia', 1, 6400)`);
+  return number as number;
+}
+
 export async function closeDatabase() {
   await connection?.end();
   connection = undefined;

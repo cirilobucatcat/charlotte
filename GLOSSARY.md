@@ -86,7 +86,7 @@ The Products a customer intends to buy, kept on their own device until checkout.
 _Avoid_: cart, basket
 
 **Bag line**:
-One Product in the Bag with its Size, Options, Message, date and quantity.
+One Product in the Bag with its Size, Options, Message and quantity. The date and Time window belong to the whole Bag, not to a line.
 _Avoid_: cart item, line item
 
 **Unavailable Bag line**:

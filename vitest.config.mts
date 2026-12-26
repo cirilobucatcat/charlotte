@@ -8,6 +8,6 @@ export default defineConfig({
   test: {
     include: ["**/*.test.{ts,tsx}"],
     // Playwright specs live in e2e/ and run with `npm run test:e2e`.
-    exclude: [...configDefaults.exclude, ".next/**", "e2e/**"],
+    exclude: [...configDefaults.exclude, ".next/**", "e2e/**", "**/*.db.test.ts"],
   },
 });

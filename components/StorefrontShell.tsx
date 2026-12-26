@@ -1,11 +1,12 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { ConceptNotice } from "@/components/ConceptNotice";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { CartProvider } from "@/lib/cart";
 
 /**
- * The storefront's chrome: skip link, Header, Footer, MobileTabBar and the Bag's provider.
+ * The storefront's chrome: skip link, concept shop notice, Header, Footer, MobileTabBar and the Bag's provider.
  * `app/(shop)/layout.tsx` wraps every storefront page in it, and the root `not-found.tsx`
  * uses it for URLs that match no route at all. Admin pages show none of it.
  */
@@ -20,10 +21,14 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
         >
           Skip to content
         </a>
+        <ConceptNotice />
         <Header />
         <main id="main">{children}</main>
         <Footer />
-        <MobileTabBar />
+        {/* It reads the pathname, which a route with an unknown param (an Order's) has only at request time. */}
+        <Suspense fallback={null}>
+          <MobileTabBar />
+        </Suspense>
       </div>
     </CartProvider>
   );

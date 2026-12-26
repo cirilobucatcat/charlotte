@@ -6,14 +6,14 @@ const baseURL = `http://localhost:${PORT}`;
 const CI = !!process.env.CI;
 
 /** Journeys that change data in the database. */
-const CHANGES = /(catalogue-changes|inventory|edit-product|new-product|categories|admin-frame)\.spec\.ts$/;
+const CHANGES = /(catalogue-changes|checkout-payment|inventory|edit-product|new-product|categories|admin-frame)\.spec\.ts$/;
 
 /*
  * Every journey in e2e/ runs in both projects: a desktop viewport and an
  * iPhone (390px wide, below the 768px breakpoint, so the mobile layout).
  *
  * The catalogue lives in the local Supabase database (`npx supabase start`), which the build
- * also needs. Journeys that change data (catalogue-changes, inventory, edit-product, new-product, categories and admin-frame specs) run last, one project at a
+ * also needs. Journeys that change data (catalogue-changes, inventory, edit-product, new-product, categories, admin-frame and checkout-payment specs) run last, one project at a
  * time on a single worker, and reset the database around themselves.
  *
  * The web server is the production build. CI builds in an earlier step and only
@@ -76,6 +76,10 @@ export default defineConfig({
       DATABASE_URL,
       REVALIDATE_TOKEN,
       SUPABASE_URL,
+      // Stripe test keys come from the environment only (see the README). Passed even when empty, so
+      // that the server has exactly what the journeys think it has, whatever `.env.local` holds.
+      STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY ?? "",
+      STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY ?? "",
       ...(process.env.SUPABASE_ANON_KEY ? { SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY } : {}),
     },
   },
