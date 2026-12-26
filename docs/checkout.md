@@ -12,12 +12,26 @@ A Customer takes their Bag to `/checkout`, pays with a Stripe **test** card and 
 
 A declined card stays on the page, keeps what was typed, and retries the same PaymentIntent. An abandoned checkout makes no Order. If a response is lost after paying, the next press of Pay finds the earlier payment and shows its Order without charging again.
 
+## In Charlotte's admin
+
+An Order goes New → Preparing → Ready → Completed; before Completed it can be Cancelled, after a confirmation. Every change is checked against the stage saved in the database.
+
+Cancelling refunds the whole test payment. The database and Stripe cannot change together, so:
+
+1. `orders.refund_requested_at` is saved first. While it is set and the Order is not Cancelled, it can only be Cancelled.
+2. With the Order's row locked (a second cancel waits, then finds it done), Stripe is asked for the refunds it already has for the payment, and creates one only if they do not cover it. A `pending` refund counts.
+3. Refunded: the Order is Cancelled. Refused (Stripe has no refund and will not make one, or there are no keys): the marker is cleared, the Order stays as it was and the page says so. No answer (lost connection, server error): the marker stays, and cancelling again finishes the job without a second refund.
+
+No idempotency key of our own is sent with a refund: Stripe replays the first result kept under a key for 24 hours, errors included. The look-up in step 2 and Stripe's own limit (never more refunded than paid) are what prevent a second refund. A refund made in Stripe's dashboard does not change the Order here; cancel it in the admin too.
+
+Sample Orders are made up, have no payment, and cancelling one never calls Stripe. A migration adds them and a daily job (`refresh-sample-orders`) keeps their dates current.
+
 `orders` and `order_lines` keep their own copy of names, Size, Options, Message, prices and delivery fee. `orders.stage` starts at `new`; `orders.is_sample` marks made-up Orders, which have no payment in Stripe (`payment_intent_id` may be null only for them) and are never deleted.
 
 ## Decisions
 
 - **Time zone:** `Asia/Manila` (`SHOP_TIME_ZONE` in `lib/schedule.ts`). "2 days ahead" counts from today's date there, whatever the Customer's or server's clock says. Change the constant if the shop is meant to be somewhere else, and the daily job's hour with it.
-- **Testing** (ADR-0006): the server side is tested with a stand-in for Stripe (`npm run test:db`); the browser journeys use real Stripe test mode and are skipped without keys.
+- **Testing** (ADR-0006): the server side is tested with a stand-in for Stripe (`npm run test:db`); the browser journeys use real Stripe test mode and are skipped without keys. `lib/payments/refund.test.ts` covers the refund's decisions with a stand-in for Stripe's refunds.
 
 ## Setting it up (the owner's steps)
 
@@ -27,5 +41,5 @@ A declined card stays on the page, keeps what was typed, and retries the same Pa
 4. **Webhook (recommended, makes the Order if the Customer closes the tab just after paying):** in Stripe, add an endpoint `https://<your site>/api/stripe/webhook` for the event `payment_intent.succeeded`, and set its signing secret (`whsec_…`) as `STRIPE_WEBHOOK_SECRET` in Vercel. Without the variable the address answers 404. Locally: `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
 5. **CI:** in GitHub, add the Actions secrets `STRIPE_TEST_SECRET_KEY` and `STRIPE_TEST_PUBLISHABLE_KEY`.
 6. **Database:** `supabase db push` to the hosted projects. That creates the tables and schedules the daily job; no variable or secret is needed for it.
-7. **Check the daily job:** in the Supabase dashboard, Integrations → Cron should list `delete-old-orders` (daily at 19:00 UTC, 03:00 in Manila). It deletes visitors' Orders older than 30 days and unpaid checkouts older than 3 days.
+7. **Check the daily job:** in the Supabase dashboard, Integrations → Cron should list `delete-old-orders` (daily at 19:00 UTC, 03:00 in Manila) and `refresh-sample-orders` (19:05 UTC). It deletes visitors' Orders older than 30 days and unpaid checkouts older than 3 days.
 8. **Try it** on the live site with `4242 4242 4242 4242`, any future date and any CVC, and see the payment in Stripe's test dashboard.

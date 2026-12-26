@@ -70,6 +70,30 @@ export async function removeAdmin(email: string) {
   await sql().unsafe(`delete from admins where email = ${literal(email)}`);
 }
 
+/**
+ * Put back the made-up sample Orders exactly as their migration leaves them: the only Orders, at
+ * their first stages, with dates worked out from today.
+ */
+export async function restoreSampleOrders() {
+  const sampleData = readdirSync(migrations).find((file) => file.endsWith("_sample_orders.sql"));
+  if (!sampleData) throw new Error("No *_sample_orders.sql migration found.");
+  await deleteOrders();
+  await sql().unsafe(readFileSync(path.join(migrations, sampleData), "utf8"));
+}
+
+/** An Order as the database holds it (not as any page shows it), found by the Customer's name. */
+export async function savedOrder(customerName: string) {
+  const [row] = await sql().unsafe(
+    `select number, stage, payment_intent_id from orders where customer_name = ${literal(customerName)}`,
+  );
+  return row as unknown as { number: number; stage: string; payment_intent_id: string | null } | undefined;
+}
+
+/** Change an Order's stage behind an open page's back, as another Admin would. */
+export async function setOrderStage(number: number, stage: "new" | "preparing" | "ready" | "completed") {
+  await sql().unsafe(`update orders set stage = ${literal(stage)} where number = ${Number(number)}`);
+}
+
 /** Remove every Order and unpaid checkout, so a journey can count the ones it makes. */
 export async function deleteOrders() {
   await sql().unsafe("truncate table order_lines, orders, checkouts");

@@ -38,6 +38,9 @@ function fakeGateway() {
       if (!payment) throw new Error(`No payment ${id}`);
       return { ...payment };
     },
+    async refundPayment() {
+      throw new Error("Checkout refunds nothing.");
+    },
   };
   function pay(checkoutId: string, changes: Partial<Payment> = {}) {
     const payment = payments.get(`pi_${checkoutId}`)!;

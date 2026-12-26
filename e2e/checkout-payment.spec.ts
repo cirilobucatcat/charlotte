@@ -1,22 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeDatabase, deleteOrders, orderTotals, resetDatabase, setProductStatus } from "./db";
-import {
-  chooseFirstTime,
-  fulfilment,
-  headerBag,
-  midnight,
-  press,
-  quickAdd,
-  summary,
-} from "./helpers";
+import { headerBag, midnight, press } from "./helpers";
+import { HAS_STRIPE_KEYS, PAYS, atCheckout, fillCard, payButton } from "./payment";
 
 /*
  * Buying with Stripe's test cards, in Stripe's own card fields, against Stripe's test mode. These
  * need test keys (STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY) and a network. Without the keys they
  * are skipped and say so; they never pass without paying. They change data, so they run last.
  */
-const HAS_STRIPE_KEYS = !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PUBLISHABLE_KEY);
-const PAYS = "4242 4242 4242 4242";
 const DECLINES = "4000 0000 0000 0002";
 /** What "Fill with sample details" enters. */
 const EMAIL = "sample@example.com";
@@ -35,31 +26,6 @@ test.afterAll(async () => {
   await resetDatabase();
   await closeDatabase();
 });
-
-const cardFrame = (page: Page) => page.frameLocator('iframe[title="Secure payment input frame"]').first();
-
-async function fillCard(page: Page, number: string) {
-  const frame = cardFrame(page);
-  await frame.getByPlaceholder("1234 1234 1234 1234").fill(number);
-  await frame.getByPlaceholder("MM / YY").fill("12 / 34");
-  await frame.getByPlaceholder("CVC").fill("123");
-  // Asked for in some countries only.
-  const postcode = frame.getByRole("textbox", { name: /zip|postal/i });
-  if (await postcode.count()) await postcode.fill("12345");
-}
-
-/** One Midnight Chocolate (6″, $52) in the Bag, then on to checkout with everything filled in. */
-async function atCheckout(page: Page, isMobile: boolean, how: "Collection" | "Delivery" = "Collection") {
-  await page.goto("/");
-  await quickAdd(page, midnight.name, isMobile);
-  await headerBag(page, 1).click();
-  if (how === "Delivery") await press(fulfilment(page, "Delivery"));
-  await press(summary(page).getByRole("link", { name: "Checkout" }));
-  await press(page.getByRole("button", { name: "Fill with sample details" }));
-  await chooseFirstTime(page);
-}
-
-const payButton = (page: Page) => page.getByRole("button", { name: /^Pay/ });
 
 async function expectConfirmation(page: Page, total: string) {
   await expect(page).toHaveURL(/\/order\/[\w-]{43}$/, { timeout: 30_000 });

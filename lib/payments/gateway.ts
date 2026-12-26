@@ -1,5 +1,5 @@
 /*
- * What checkout needs from a payment provider, and nothing more. The one real implementation is
+ * What checkout and cancelling need from a payment provider, and nothing more. The one real implementation is
  * Stripe (lib/payments/stripe.ts); the database tests supply their own, so that Order creation can
  * be tested without a Stripe account. There is no other: the app never runs with a pretend one.
  */
@@ -15,8 +15,16 @@ export type Payment = {
   clientSecret: string | null;
 };
 
+/** "refused": the provider holds no refund for this payment and would not make one. */
+export type RefundOutcome = "refunded" | "refused";
+
 export type PaymentGateway = {
   /** Safe to repeat for one `checkoutId`: the provider returns the payment it already made. */
   createPayment(input: { amountCents: number; currency: string; checkoutId: string }): Promise<Payment>;
   retrievePayment(id: string): Promise<Payment>;
+  /**
+   * Gives back the whole payment. Safe to repeat: a payment already refunded is "refunded" again,
+   * with no second refund. Throws when the outcome is unknown (a lost connection, a server error).
+   */
+  refundPayment(input: { paymentIntentId: string; amountCents: number }): Promise<RefundOutcome>;
 };
