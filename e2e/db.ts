@@ -43,10 +43,19 @@ async function refreshStorefront() {
 
 /** Empty the catalogue tables and replay the starting data, exactly as `supabase db reset` leaves them. */
 export async function resetDatabase() {
-  const startingData = readdirSync(migrations).find((file) => file.endsWith("_starting_data.sql"));
-  if (!startingData) throw new Error("No *_starting_data.sql migration found.");
+  const files = readdirSync(migrations);
+  const replay = ["_starting_data.sql", "_starting_ingredients.sql"].map((suffix) => {
+    const file = files.find((name) => name.endsWith(suffix));
+    if (!file) throw new Error(`No *${suffix} migration found.`);
+    return readFileSync(path.join(migrations, file), "utf8");
+  });
   await sql().unsafe("truncate table options, choice_groups, sizes, products, categories cascade");
-  await sql().unsafe(readFileSync(path.join(migrations, startingData), "utf8"));
+  for (const statements of replay) await sql().unsafe(statements);
+  await refreshStorefront();
+}
+
+export async function setCategoryHidden(name: string, hidden: boolean) {
+  await sql().unsafe(`update categories set hidden = ${hidden ? "true" : "false"} where name = ${literal(name)}`);
   await refreshStorefront();
 }
 

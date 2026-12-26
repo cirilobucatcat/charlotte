@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { closeDatabase, resetDatabase, setProductStatus } from "./db";
+import { closeDatabase, resetDatabase, setCategoryHidden, setProductStatus } from "./db";
 import {
   addToBagButton,
   bagLine,
@@ -9,6 +9,7 @@ import {
   lemon,
   midnight,
   petits,
+  press,
   quickAdd,
   strawberry,
   summary,
@@ -69,6 +70,36 @@ test.describe("A Hidden Product", () => {
 
     await page.getByRole("button", { name: `Remove ${midnight.name}` }).click();
     await expect(bagLine(page, midnight.name)).toHaveCount(0);
+  });
+});
+
+test.describe("Searching the shop", () => {
+  test("a Hidden Product cannot be found, and a Sold out one is marked", async ({ page, isMobile }) => {
+    await setProductStatus(midnight.slug, "hidden");
+    await setProductStatus(lemon.slug, "sold-out");
+
+    await page.goto("/");
+    // Not in the page at all, so not in the search data either.
+    for (const hidden of [midnight.name, midnight.slug, "morello"]) expect(await page.content()).not.toContain(hidden);
+
+    const bar = isMobile ? page.getByRole("navigation", { name: "App" }) : page.getByRole("banner");
+    await press(bar.getByRole("button", { name: "Search" }));
+    const dialog = page.getByRole("dialog", { name: "Search" });
+    const field = dialog.getByRole("searchbox", { name: "Search the shop" });
+
+    for (const query of ["midnight", "morello"]) {
+      await field.fill(query);
+      await expect(dialog.getByRole("status")).toContainText("Nothing found");
+      await expect(dialog.getByRole("listitem")).toHaveCount(0);
+    }
+    await field.fill("lemon");
+    await expect(dialog.getByRole("link", { name: new RegExp(lemon.name) })).toContainText("Sold out");
+  });
+
+  test("a Product in a hidden Category cannot be found either", async ({ page }) => {
+    await setCategoryHidden("Petits gâteaux", true);
+    await page.goto("/");
+    for (const hidden of [petits.name, petits.slug, "rosewater"]) expect(await page.content()).not.toContain(hidden);
   });
 });
 

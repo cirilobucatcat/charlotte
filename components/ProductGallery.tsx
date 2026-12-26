@@ -6,7 +6,6 @@ import { cn } from "@/lib/cn";
 import type { Artwork } from "@/lib/artwork";
 import type { CataloguePhoto } from "@/lib/catalogue";
 import { ArchGlow } from "./Arch";
-import { HeartIcon } from "./icons";
 import { CardCake } from "./illustrations/CardCake";
 import { BoxView, FrontThumb, SliceView, TopView } from "./illustrations/GalleryViews";
 import { HeroCake } from "./illustrations/HeroCake";
@@ -47,22 +46,6 @@ function MainView({ product, view }: { product: GalleryProduct; view: View }) {
 }
 
 const railClass = "flex w-full max-w-[680px] min-w-0 flex-[1_1_560px] flex-col-reverse gap-4 md:flex-row";
-
-/** The heart on the main arch. */
-function SaveButton() {
-  const [saved, setSaved] = useState(false);
-  return (
-    <button
-      type="button"
-      aria-label="Save to favourites"
-      aria-pressed={saved}
-      onClick={() => setSaved((s) => !s)}
-      className="absolute right-5 bottom-5 flex size-[52px] cursor-pointer items-center justify-center rounded-full bg-ground text-ink transition-colors hover:text-rose"
-    >
-      <HeartIcon size={22} fill={saved ? "currentColor" : "none"} className={cn(saved && "text-rose")} />
-    </button>
-  );
-}
 
 /**
  * The gallery of a Product with photos: its photos in order (the first is the main image) as the
@@ -111,7 +94,6 @@ function PhotoGallery({ product }: { product: GalleryProduct }) {
             className="object-cover object-bottom"
           />
         </div>
-        <SaveButton />
       </div>
     </div>
   );
@@ -160,7 +142,6 @@ function ArtworkGallery({ product }: { product: GalleryProduct }) {
           <ArchGlow className="top-[20%] w-[72%]" />
           <MainView product={product} view={view} />
         </div>
-        <SaveButton />
       </div>
     </div>
   );

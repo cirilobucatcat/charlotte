@@ -6,7 +6,8 @@ import type { ReactNode } from "react";
 import { useCart } from "@/lib/cart";
 import { cn } from "@/lib/cn";
 import { pluralize } from "@/lib/format";
-import { AccountIcon, BagIcon, HeartIcon, HomeIcon, SearchIcon } from "./icons";
+import { BagIcon, HomeIcon, SearchIcon } from "./icons";
+import { useOpenSearch } from "./SearchDialog";
 
 const tabClass =
   "flex min-w-[60px] cursor-pointer flex-col items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.16em]";
@@ -25,13 +26,14 @@ function TabContent({ icon, label, active }: { icon: ReactNode; label: string; a
 export function MobileTabBar() {
   const pathname = usePathname();
   const { count } = useCart();
+  const openSearch = useOpenSearch();
   const onBag = pathname === "/bag";
   const onHome = !onBag;
 
   return (
     <nav
       aria-label="App"
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[82px] items-start justify-around border-t border-line bg-ground pt-3 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid h-[82px] grid-cols-3 items-start justify-items-center border-t border-line bg-ground pt-3 md:hidden"
     >
       <Link
         href="/"
@@ -40,12 +42,8 @@ export function MobileTabBar() {
       >
         <TabContent icon={<HomeIcon size={22} />} label="Home" active={onHome} />
       </Link>
-      {/* Search, Saved and Account are placeholders until those features exist. */}
-      <button type="button" className={cn(tabClass, "text-muted")}>
+      <button type="button" aria-haspopup="dialog" onClick={openSearch} className={cn(tabClass, "text-muted")}>
         <TabContent icon={<SearchIcon size={22} />} label="Search" active={false} />
-      </button>
-      <button type="button" className={cn(tabClass, "text-muted")}>
-        <TabContent icon={<HeartIcon size={22} />} label="Saved" active={false} />
       </button>
       <Link
         href="/bag"
@@ -71,9 +69,6 @@ export function MobileTabBar() {
           active={onBag}
         />
       </Link>
-      <button type="button" className={cn(tabClass, "text-muted")}>
-        <TabContent icon={<AccountIcon size={22} />} label="Account" active={false} />
-      </button>
     </nav>
   );
 }
