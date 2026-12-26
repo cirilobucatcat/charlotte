@@ -34,7 +34,7 @@ Open [http://localhost:3000](http://localhost:3000). New to the Supabase side? [
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `next typegen && tsc --noEmit`: typecheck outside a build |
 | `npm test` | Vitest unit tests |
-| `npm run test:db` | Checkout against the local database, with a stand-in for Stripe |
+| `npm run test:db` | Checkout, Orders and refunds against the local database, with a stand-in for Stripe |
 | `npm run test:e2e` | Playwright browser journeys (see [Testing](#testing)) |
 | `npm run doctor` | Which checks can run on this machine: Docker, the local Supabase stack, its mailbox, env vars |
 | `npm run db:generate` | Write a migration into `supabase/migrations` after editing `lib/db/schema.ts` |
@@ -45,7 +45,7 @@ Open [http://localhost:3000](http://localhost:3000). New to the Supabase side? [
 
 **Unit tests** (Vitest) sit beside the code they test as `lib/*.test.ts`. They cover pure logic only (matching Bag lines against catalogue data, prices with cents, filters) and need no database.
 
-**Database tests** (`lib/**/*.db.test.ts`, `npm run test:db`) run checkout against the local Supabase database with a stand-in for Stripe (ADR-0006): totals, exactly one Order under repeated and concurrent confirmation, refused payments, privacy and the 30-day deletion.
+**Database tests** (`lib/**/*.db.test.ts`, `npm run test:db`) run checkout and the admin's Orders against the local Supabase database with a stand-in for Stripe (ADR-0006): totals, exactly one Order under repeated and concurrent confirmation, refused payments, privacy, the 30-day deletion, Order stages, cancelling with its refund, and the sample Orders.
 
 **Browser journeys** (Playwright) live in `e2e/` and run in two projects: desktop Chromium, and an iPhone 14 in WebKit (390px wide, below the 768px breakpoint). Every journey runs in both. Where the layout differs (filter sets, the "+" card button, the menu sheet) a test branches on the project.
 
@@ -56,7 +56,7 @@ npm run test:e2e
 
 The browser tests need the local Supabase stack (`npx supabase start`), as ADR-0003 explains. Playwright starts the production build (`next build && next start`) itself, on :3000 or on `PORT` if you set it. If something is already listening there it is reused instead (start it with `REVALIDATE_TOKEN=e2e-revalidate-token` and `DATABASE_URL` set), which is handy with `npm run build && npm run start` in another terminal. `npm run dev` also works but compiles each route on first visit, so it is slower. Locally the tests run one at a time for that reason; CI runs them in parallel against the production build, which it builds in an earlier step so Playwright only starts the server.
 
-**Payment journeys** (`e2e/checkout-payment.spec.ts`) pay with Stripe's test cards, so they need test keys in the environment (`.env.local` is not read for this):
+**Payment journeys** (`e2e/checkout-payment.spec.ts`, and `e2e/orders-payment.spec.ts` for following a bought cake through the admin and refunding it) pay with Stripe's test cards, so they need test keys in the environment (`.env.local` is not read for this):
 
 ```bash
 STRIPE_SECRET_KEY=sk_test_... STRIPE_PUBLISHABLE_KEY=pk_test_... npm run test:e2e
@@ -66,7 +66,7 @@ Without both they are skipped, with the reason. In CI they come from the `STRIPE
 
 The journeys find things by role, label and visible text rather than class names, and they spell out product names and prices instead of importing `lib/products`. That way they check what customers see rather than what the code says.
 
-Journeys that change data (`e2e/catalogue-changes.spec.ts`, plus `e2e/inventory.spec.ts` for the Inventory list and Status, `e2e/edit-product.spec.ts` for editing a Product and `e2e/new-product.spec.ts` for new Products, Duplicate and photos (they upload real files to the local Storage bucket) and `e2e/categories.spec.ts` for Categories and ordering and `e2e/admin-frame.spec.ts` for the admin's navigation, layout and widths, which sign in for real and change data through Inventory itself) share one database, so they run last, one project at a time and with one worker, so no two spec files reset it under each other. `e2e/db.ts` resets the database to the starting data around them, changes it directly (for example sets a Status), and then refreshes the storefront's cached catalogue through `POST /api/revalidate`. That route answers 404 unless `REVALIDATE_TOKEN` is set.
+Journeys that change data (`e2e/catalogue-changes.spec.ts`, plus `e2e/inventory.spec.ts` for the Inventory list and Status, `e2e/edit-product.spec.ts` for editing a Product and `e2e/new-product.spec.ts` for new Products, Duplicate and photos (they upload real files to the local Storage bucket) and `e2e/categories.spec.ts` for Categories and ordering and `e2e/admin-frame.spec.ts` for the admin's navigation, layout and widths, and `e2e/orders.spec.ts` for the Overview and Orders, which sign in for real and change data through Charlotte's admin itself) share one database, so they run last, one project at a time and with one worker, so no two spec files reset it under each other. `e2e/db.ts` resets the database to the starting data around them, changes it directly (for example sets a Status), and then refreshes the storefront's cached catalogue through `POST /api/revalidate`. That route answers 404 unless `REVALIDATE_TOKEN` is set.
 
 The admin journeys (`e2e/admin.spec.ts`) use the real sign-in link: they read it from the local Supabase test mailbox through its HTTP API (`e2e/mailbox.ts`). That needs `SUPABASE_ANON_KEY` where the app runs: in `.env.local` locally (the server reads it), and exported by CI. Each test gets its own approved address, because a sign-in link only works in the browser that asked for it. A successful sign-in saves the session to `e2e/.auth/` (git-ignored) for later Inventory journeys.
 
@@ -79,7 +79,8 @@ The [CI workflow](.github/workflows/ci.yml) runs on every pull request and on pu
 | `/` | Home: hero, collection, marquee, occasions, atelier |
 | `/shop/[slug]` | Product page (`/cakes/[slug]` redirects here permanently) |
 | `/bag` | Bag and order summary |
-| `/admin` | Charlotte's admin (private): redirects to `/admin/inventory` |
+| `/admin` | Charlotte's admin (private): the Overview (recent Orders, sales totals, Products that need attention) |
+| `/admin/orders` | Orders, newest first, filtered by Order stage; the chosen one beside the list, to move along or cancel (which refunds it) |
 | `/admin/inventory` | Charlotte's admin: every Product by Category; choose one to change its Status. Needs an approved Admin |
 | `/admin/inventory/categories` | Categories: add, rename, reorder, hide or show, delete when empty |
 | `/admin/inventory/new` | New Product: a name and a Category. It starts Hidden and opens its edit form |

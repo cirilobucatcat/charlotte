@@ -99,6 +99,10 @@ _Avoid_: inscription, note
 
 ## Orders
 
+**Sample Order**:
+A made-up Order that comes with the shop, so the Overview is never empty. Nothing was paid, and it is never deleted.
+_Avoid_: fake order, demo order
+
 **Customer**:
 A person buying from the shop. Customers have no account; an Order holds their contact details.
 _Avoid_: client, guest, user

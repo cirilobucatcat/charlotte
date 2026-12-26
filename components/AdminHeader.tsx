@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { INVENTORY_PATH } from "@/lib/admin-paths";
+import { OVERVIEW_PATH } from "@/lib/admin-paths";
 
 /**
  * The header of Charlotte's admin. `menu` sits before the title (the phone's Menu button);
@@ -14,7 +14,7 @@ export function AdminHeader({ menu, children }: { menu?: ReactNode; children?: R
           {menu}
           {/* The apostrophe is the typed one, so the name reads the same everywhere. */}
           <Link
-            href={INVENTORY_PATH}
+            href={OVERVIEW_PATH}
             className="flex min-h-11 items-center font-serif text-[28px] leading-none tracking-[-0.01em] transition-colors hover:text-rose md:text-[32px]"
           >
             {"Charlotte's admin"}

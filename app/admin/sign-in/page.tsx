@@ -3,10 +3,10 @@ import { AdminHeader } from "@/components/AdminHeader";
 import { Eyebrow } from "@/components/Eyebrow";
 import { SignInForm } from "@/components/SignInForm";
 import { getAdmin } from "@/lib/admin";
-import { INVENTORY_PATH } from "@/lib/admin-paths";
+import { OVERVIEW_PATH } from "@/lib/admin-paths";
 
 export default async function SignInPage({ searchParams }: PageProps<"/admin/sign-in">) {
-  if (await getAdmin()) redirect(INVENTORY_PATH);
+  if (await getAdmin()) redirect(OVERVIEW_PATH);
   const { error } = await searchParams;
 
   return (

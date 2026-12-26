@@ -7,6 +7,8 @@ export async function signInForTest(page: Page, testInfo: TestInfo) {
   const name = testInfo.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40);
   const address = await approvedAddress(testInfo, name);
   await signIn(page, address);
+  await page.goto("/admin/inventory");
+  await expect(page.getByRole("heading", { level: 1, name: "Your Products" })).toBeVisible();
   return address;
 }
 
@@ -74,7 +76,7 @@ export async function addCategory(page: Page, name: string, shortName = "") {
 }
 
 /** Move to a section with the navigation: on the left from md up, behind "Menu" on a phone. */
-export async function openSection(page: Page, section: "Products" | "Categories", isMobile: boolean) {
+export async function openSection(page: Page, section: "Overview" | "Orders" | "Products" | "Categories", isMobile: boolean) {
   let nav = page.getByRole("navigation", { name: "Sections" });
   if (isMobile) {
     await press(page.getByRole("button", { name: "Menu", exact: true }));

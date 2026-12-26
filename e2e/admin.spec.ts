@@ -9,12 +9,12 @@ test.describe("Admin sign-in", () => {
     await expect(page).toHaveURL(/\/admin\/sign-in$/);
     await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
 
-    // /admin itself leads to Inventory, and from there to sign-in.
+    // /admin itself, the Overview, is closed too.
     await page.goto("/admin");
     await expect(page).toHaveURL(/\/admin\/sign-in$/);
   });
 
-  test("the emailed link signs an approved address in to Inventory, and the session can be saved", async ({
+  test("the emailed link signs an approved address in to the Overview, and the session can be saved", async ({
     page,
     isMobile,
   }, testInfo) => {
