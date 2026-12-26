@@ -180,7 +180,12 @@ function CheckoutForm({
   const { mode, setMode, date, window: timeWindow } = useCart();
   const [contact, setContact] = useState({ name: "", email: "", phone: "", address: "" });
   const [errors, setErrors] = useState<DetailsErrors>({});
-  const [problem, setProblem] = useState<string | null>(null);
+  // Back from a card check that needed a full redirect (/checkout/complete) and did not go through.
+  const [problem, setProblem] = useState<string | null>(() =>
+    window.location.search.includes("payment=failed")
+      ? "The payment did not go through. Nothing was charged. You can try again, or use another card."
+      : null,
+  );
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const delivery = mode === "delivery";
