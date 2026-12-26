@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
-import { setProductStatus } from "@/app/admin/inventory/actions";
+import { setProductStatus } from "@/app/admin/(frame)/inventory/actions";
 import { STATUSES, type Status } from "@/lib/catalogue";
 import { STATUS_LABELS } from "@/lib/inventory";
 import { SegmentedControl } from "./SegmentedControl";

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeDatabase, resetDatabase } from "./db";
 import { card, gridNames, hydrated, petits, press, strawberry } from "./helpers";
-import { groupFields, openEditor, saveChanges, signInForTest, sizeFields, statusControl } from "./inventory";
+import { chooseProduct, groupFields, openEditor, saveChanges, signInForTest, sizeFields, statusControl } from "./inventory";
 import { addPhoto, choosePhoto, photoRow, solidPng } from "./photos";
 
 /*
@@ -20,7 +20,7 @@ test.afterAll(async () => {
 const cupcakes = "Vanilla Cupcakes";
 const pink = { name: "cupcakes.png", mimeType: "image/png", buffer: solidPng(237, 150, 215) };
 
-/** The Status control on the edit form (the list's one is named after the Product). */
+/** The Status control on the edit page (the list's one is named after the Product). */
 const formStatus = (page: Page) => page.getByRole("group", { name: "Status", exact: true });
 
 /** Create a Product from Inventory's "New Product" page and wait for its edit form. */
@@ -53,6 +53,7 @@ test.describe("A new Product", () => {
 
     // Setting it Available without a photo is refused, and says why.
     await page.goto("/admin/inventory");
+    await chooseProduct(page, cupcakes);
     await press(statusControl(page, cupcakes).getByRole("button", { name: "Available" }));
     await expect(
       page.getByRole("alert").filter({ hasText: "Add a photo before this Product can be Available or Sold out." }),

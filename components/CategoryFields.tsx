@@ -1,4 +1,4 @@
-import type { CategoryFormState } from "@/app/admin/inventory/categories/actions";
+import type { CategoryFormState } from "@/app/admin/(frame)/inventory/categories/actions";
 import { TextField } from "./TextField";
 
 /**

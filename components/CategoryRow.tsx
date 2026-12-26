@@ -7,7 +7,7 @@ import {
   renameCategoryAction,
   setCategoryHiddenAction,
   type CategoryFormState,
-} from "@/app/admin/inventory/categories/actions";
+} from "@/app/admin/(frame)/inventory/categories/actions";
 import { deleteBlocker, type CategoryListItem } from "@/lib/categories";
 import { Button } from "./Button";
 import { CategoryFields } from "./CategoryFields";

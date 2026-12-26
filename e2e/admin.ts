@@ -34,7 +34,7 @@ export async function requestSignInLink(page: Page, address: string) {
 
 /**
  * The real thing, end to end: ask for the link, read it from the test mailbox and open it.
- * Ends on the Inventory page.
+ * Ends on the Products list.
  */
 export async function signIn(page: Page, address: string) {
   const before = await mailboxSnapshot(address);
@@ -42,5 +42,5 @@ export async function signIn(page: Page, address: string) {
   await expect(page.getByText(neutralMessage)).toBeVisible();
   await page.goto(await waitForSignInLink(address, before));
   await expect(page).toHaveURL(/\/admin\/inventory$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Your Inventory" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Your Products" })).toBeVisible();
 }

@@ -14,7 +14,7 @@ import {
   strawberry,
   summary,
 } from "./helpers";
-import { chooseStatus, inventoryRow, signInForTest, statusControl } from "./inventory";
+import { chooseProduct, chooseStatus, inventoryRow, signInForTest, statusControl } from "./inventory";
 
 /*
  * Inventory's list and Status. These change the catalogue, so they run last, one project at a
@@ -51,6 +51,8 @@ test.describe("The Inventory list", () => {
     await expect(inventoryRow(page, petits.name)).not.toContainText("From");
     for (const name of [strawberry.name, midnight.name, lemon.name, petits.name]) {
       await expect(inventoryRow(page, name)).toContainText("Sample price");
+      await expect(inventoryRow(page, name).getByText("Available", { exact: true })).toBeVisible();
+      await chooseProduct(page, name);
       await expect(statusControl(page, name).getByRole("button", { name: "Available", pressed: true })).toBeVisible();
     }
   });
@@ -60,6 +62,7 @@ test.describe("The Inventory list", () => {
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+    await chooseProduct(page, midnight.name);
     for (const button of await statusControl(page, midnight.name).getByRole("button").all()) {
       expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }
@@ -123,6 +126,7 @@ test.describe("Changing a Status", () => {
 
     // Inventory still lists it, so it can be brought back.
     await page.goto("/admin/inventory");
+    await chooseProduct(page, midnight.name);
     await expect(statusControl(page, midnight.name).getByRole("button", { name: "Hidden", pressed: true })).toBeVisible();
   });
 
@@ -149,7 +153,7 @@ test.describe("Changing a Status", () => {
   test("a signed-out Status change is refused, because the action checks the session too", async ({ page }, testInfo) => {
     const address = await signInForTest(page, testInfo);
     await page.goto("/admin/inventory");
-    await expect(statusControl(page, midnight.name)).toBeVisible();
+    await chooseProduct(page, midnight.name);
 
     // The Admin is taken off the list while the page is still open: the page has no say now, only the action does.
     await removeAdmin(address);
@@ -168,7 +172,7 @@ test.describe("Changing a Status", () => {
       route.request().headers()["next-router-prefetch"] ? route.abort() : route.fallback(),
     );
     await page.goto("/admin/inventory");
-    await expect(statusControl(page, midnight.name)).toBeVisible();
+    await chooseProduct(page, midnight.name);
 
     // The session is gone (cleared cookies, another device signing out) while the page stays open.
     await page.context().clearCookies();
