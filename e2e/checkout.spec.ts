@@ -96,7 +96,7 @@ test.describe("The confirmation page", () => {
     await page.goto(`/order/${token}`);
 
     await expect(page.getByRole("heading", { level: 1, name: "Order confirmed" })).toBeVisible();
-    await expect(page.getByText(`Order ${number}`, { exact: true })).toBeVisible();
+    await expect(page.getByRole("main").getByText(`Order ${number}`, { exact: true }).filter({ visible: true })).toBeVisible();
     const lines = page.getByRole("list", { name: "Order lines" });
     await expect(lines).toContainText("1 × Strawberry Charlotte");
     await expect(lines).toContainText("8″ · Dark chocolate · “Happy birthday, Mia”");
