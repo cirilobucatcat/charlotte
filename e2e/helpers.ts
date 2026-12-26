@@ -47,6 +47,12 @@ export async function press(locator: Locator) {
   await locator.click();
 }
 
+/** At least 44px tall, so it can be tapped. */
+export async function expectTouchTarget(locator: Locator) {
+  await expect(locator).toBeVisible();
+  expect((await locator.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+}
+
 /** The "Signature cakes" section of the home page. */
 export const collection = (page: Page) => page.getByRole("region", { name: /^Signature/ });
 

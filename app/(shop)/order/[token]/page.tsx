@@ -115,7 +115,9 @@ async function Confirmation({ params }: { params: PageProps<"/order/[token]">["p
       </div>
 
       <div>
-        <TextLink href="/#shop">Back to the shop</TextLink>
+        <TextLink href="/#shop" className="inline-flex h-11 items-center">
+          Back to the shop
+        </TextLink>
       </div>
     </>
   );

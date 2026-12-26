@@ -9,7 +9,7 @@ import {
   setOrderStage,
   setProductStatus,
 } from "./db";
-import { midnight, press } from "./helpers";
+import { midnight, press, expectTouchTarget } from "./helpers";
 import { openSection, signInForTest } from "./inventory";
 import {
   chooseOrder,
@@ -145,6 +145,7 @@ test("search finds an Order by its number or Customer name, within the chosen st
   await expect(rows).toHaveCount(1);
   await expect(filter.getByRole("link", { name: "Completed" })).toHaveAttribute("aria-current", "true");
 
+  await expectTouchTarget(page.getByRole("link", { name: "Clear search" }));
   await press(page.getByRole("link", { name: "Clear search" }));
   await expect(search).toHaveValue("");
   await expect(rows).toHaveCount(1);

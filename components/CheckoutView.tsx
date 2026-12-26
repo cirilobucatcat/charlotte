@@ -4,7 +4,7 @@ import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-
 import type { Appearance, Stripe } from "@stripe/stripe-js";
 import { loadStripe } from "@stripe/stripe-js/pure";
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { confirmCheckoutAction, startCheckoutAction } from "@/app/(shop)/checkout/actions";
 import { resolveBag, type BagCatalogue, type Fulfilment, type PricedBag } from "@/lib/bag";
 import { useCart } from "@/lib/cart";
@@ -22,6 +22,7 @@ import { formatPrice } from "@/lib/format";
 import { readPendingCheckout, savePendingCheckout } from "@/lib/pending-checkout";
 import { shopToday } from "@/lib/schedule";
 import { Button, ButtonLink } from "./Button";
+import { ErrorSummary } from "./ErrorSummary";
 import { TextAreaField } from "./FormFields";
 import { ScheduleFields } from "./ScheduleFields";
 import { SegmentedControl } from "./SegmentedControl";
@@ -65,6 +66,7 @@ export function CheckoutView({ publishableKey, catalogue: initialCatalogue }: Pr
 
   // Pages stay mounted but hidden (<Activity>): come back to the page's own catalogue, not an old one.
   useLayoutEffect(() => () => setFresh(null), []);
+  useShowPaidOrder(hydrated);
 
   if (!hydrated) {
     return (
@@ -74,6 +76,30 @@ export function CheckoutView({ publishableKey, catalogue: initialCatalogue }: Pr
     );
   }
   return <Checkout publishableKey={publishableKey} bag={bag} onChanged={setFresh} />;
+}
+
+/**
+ * Coming back to checkout after a payment whose confirmation never arrived: ask the server about it,
+ * and show its Order. Only the device that paid holds the checkout's id. Whatever is in the Bag now
+ * (its Products may since have sold out), and without waiting for Stripe's webhook.
+ */
+function useShowPaidOrder(hydrated: boolean) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!hydrated) return;
+    const pending = readPendingCheckout();
+    if (!pending) return;
+    let current = true;
+    confirmCheckoutAction(pending.checkoutId)
+      .then((confirmed) => {
+        if (current && confirmed.status === "paid") router.replace(`/order/${confirmed.token}`);
+      })
+      // Pressing Pay asks again, so there is nothing to say here.
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [hydrated, router]);
 }
 
 function Checkout({
@@ -158,6 +184,16 @@ function Checkout({
   );
 }
 
+/** The fields that can be wrong, in the order they appear: `[id, label]`. */
+const FIELDS: Record<keyof DetailsErrors, [string, string]> = {
+  name: ["checkout-name", "Name"],
+  email: ["checkout-email", "Email"],
+  phone: ["checkout-phone", "Phone"],
+  address: ["checkout-address", "Delivery address"],
+  date: ["checkout-date", "Date"],
+  window: ["checkout-window", "Time"],
+};
+
 const sectionHeading = "font-serif text-[28px] leading-none font-normal";
 
 const UNCONFIRMED =
@@ -187,7 +223,7 @@ function CheckoutForm({
       : null,
   );
   const [busy, setBusy] = useState(false);
-  const form = useRef<HTMLFormElement>(null);
+  const summaryRef = useRef<HTMLDivElement>(null);
   const delivery = mode === "delivery";
 
   useLayoutEffect(
@@ -199,7 +235,22 @@ function CheckoutForm({
     [],
   );
 
+  function showErrors(next: DetailsErrors) {
+    setErrors(next);
+    // Once the summary is on screen, bring it into view for keyboard and screen reader users.
+    requestAnimationFrame(() => summaryRef.current?.focus());
+  }
+
+  const summary = (Object.keys(FIELDS) as (keyof DetailsErrors)[]).flatMap((key) => {
+    const message = errors[key];
+    // The address is only asked for, and so only linked to, for Delivery.
+    if (!message || (key === "address" && !delivery)) return [];
+    const [id, label] = FIELDS[key];
+    return [{ id, label, message }];
+  });
+
   const field = (key: keyof typeof contact) => ({
+    id: FIELDS[key][0],
     value: contact[key],
     onChange: (e: { target: { value: string } }) => setContact({ ...contact, [key]: e.target.value }),
     error: errors[key],
@@ -210,13 +261,13 @@ function CheckoutForm({
     if (busy || !stripe || !elements) return;
     const details: CheckoutDetails = { ...contact, fulfilment: mode, date, window: timeWindow };
     const found = detailsErrors(details, shopToday());
-    setErrors(found);
     setProblem(null);
     onAttempt();
     if (Object.keys(found).length > 0) {
-      requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+      showErrors(found);
       return;
     }
+    setErrors({});
     setBusy(true);
     try {
       await attempt(stripe, elements, details);
@@ -254,7 +305,7 @@ function CheckoutForm({
     const previous = readPendingCheckout();
     const started = await startCheckoutAction({ details, lines, previousCheckoutId: previous?.checkoutId ?? null });
 
-    if (started.status === "invalid") return setErrors(started.errors);
+    if (started.status === "invalid") return showErrors(started.errors);
     if (started.status === "changed") return onChanged(started.catalogue, started.changes);
     if (started.status === "unavailable") return setProblem("Checkout is unavailable just now. Nothing was charged.");
     if (started.status === "error") return setProblem("Something went wrong on our side. Nothing was charged. Try again.");
@@ -280,10 +331,11 @@ function CheckoutForm({
 
   return (
     <div className="grid items-start gap-10 md:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] md:gap-x-16 lg:gap-x-24">
-      <form ref={form} noValidate onSubmit={pay} className="flex min-w-0 flex-col gap-10">
+      <form noValidate onSubmit={pay} className="flex min-w-0 flex-col gap-10">
         <p className="rounded-2xl border border-line bg-surface p-5 text-[15px] leading-[1.7] font-light">
           This is a concept shop. Please do not enter real details, and never a real card.
         </p>
+        <ErrorSummary ref={summaryRef} errors={summary} before="paying" />
 
         <fieldset className="flex min-w-0 flex-col gap-5">
           <legend className={sectionHeading}>Your details</legend>
@@ -311,7 +363,12 @@ function CheckoutForm({
           {delivery && (
             <TextAreaField label="Delivery address" autoComplete="off" maxLength={MAX_ADDRESS} rows={3} {...field("address")} />
           )}
-          <ScheduleFields dateError={errors.date} windowError={errors.window} />
+          <ScheduleFields
+            dateError={errors.date}
+            windowError={errors.window}
+            dateId={FIELDS.date[0]}
+            windowId={FIELDS.window[0]}
+          />
         </fieldset>
 
         <fieldset className="flex min-w-0 flex-col gap-5">

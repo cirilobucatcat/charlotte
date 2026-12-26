@@ -36,6 +36,25 @@ async function createProduct(page: Page, name: string, category: string) {
   await hydrated(page.getByRole("button", { name: "Save changes" }));
 }
 
+test.describe("The edit page's arch previews", () => {
+  test("draw the built-in artwork on the chosen Tint, and say so when there is nothing to show", async ({ page }, testInfo) => {
+    await signInForTest(page, testInfo);
+    await openEditor(page, strawberry.name);
+    const previews = page.getByRole("complementary", { name: "Details" }).getByRole("figure");
+    await expect(previews).toHaveText(["Card", "Product page"]);
+    for (const preview of await previews.all()) await expect(preview.locator("svg")).toBeVisible();
+
+    await press(page.getByRole("group", { name: "Tint" }).getByText("Lemon"));
+    for (const preview of await previews.all()) {
+      await expect(preview.locator("div").first()).toHaveCSS("background-color", "rgb(248, 240, 225)");
+    }
+
+    await createProduct(page, cupcakes, "Petits gâteaux");
+    await expect(previews.filter({ visible: true })).toContainText(["No photo yet", "No photo yet"]);
+    await expect(previews.filter({ visible: true }).locator("svg")).toHaveCount(0);
+  });
+});
+
 test.describe("A new Product", () => {
   test("starts Hidden, needs a photo, and then appears on a site built before it existed", async ({ page }, testInfo) => {
     await signInForTest(page, testInfo);
