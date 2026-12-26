@@ -11,7 +11,8 @@ export const SHOP_TIME_ZONE = "Asia/Manila";
 
 export const MIN_DAYS_AHEAD = 2;
 export const MAX_DAYS_AHEAD = 60;
-const MONDAY = 1;
+/** The one day of the week the shop is closed, as `Date.getUTCDay` numbers it: Monday. */
+export const CLOSED_WEEKDAY = 1;
 
 /** The starting hour of each two-hour Time window, 10:00 to 18:00. */
 export const TIME_WINDOWS = [10, 12, 14, 16] as const;
@@ -54,7 +55,7 @@ export function dateProblem(date: string, today: string): string | null {
   if (!chosen || !from) return "Choose a date.";
   if (chosen < addDays(from, MIN_DAYS_AHEAD)) return `Choose a date at least ${MIN_DAYS_AHEAD} days ahead.`;
   if (chosen > addDays(from, MAX_DAYS_AHEAD)) return `Choose a date within ${MAX_DAYS_AHEAD} days.`;
-  if (chosen.getUTCDay() === MONDAY) return "We are closed on Mondays. Choose another date.";
+  if (chosen.getUTCDay() === CLOSED_WEEKDAY) return "We are closed on Mondays. Choose another date.";
   return null;
 }
 

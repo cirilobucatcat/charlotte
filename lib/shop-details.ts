@@ -6,12 +6,16 @@
 
 import { DELIVERY_FEE_CENTS } from "./bag";
 import { formatPrice } from "./format";
-import { MAX_DAYS_AHEAD, MIN_DAYS_AHEAD, TIME_WINDOWS } from "./schedule";
+import { CLOSED_WEEKDAY, MAX_DAYS_AHEAD, MIN_DAYS_AHEAD, TIME_WINDOWS } from "./schedule";
 
 const opens = TIME_WINDOWS[0];
 const closes = TIME_WINDOWS[TIME_WINDOWS.length - 1] + 2;
 
-export const OPENING_HOURS = `Tuesday to Sunday, ${opens}:00 to ${closes}:00`;
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** Open every day but one: from the day after it round to the day before it. */
+const OPEN_DAYS = `${WEEKDAYS[(CLOSED_WEEKDAY + 1) % 7]} to ${WEEKDAYS[(CLOSED_WEEKDAY + 6) % 7]}`;
+
+export const OPENING_HOURS = `${OPEN_DAYS}, ${opens}:00 to ${closes}:00`;
 export const LEAD_TIME = `${MIN_DAYS_AHEAD} days`;
 export const BOOKING_LIMIT = `${MAX_DAYS_AHEAD} days`;
 export const DELIVERY_FEE = formatPrice(DELIVERY_FEE_CENTS);
