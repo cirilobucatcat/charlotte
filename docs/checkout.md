@@ -5,12 +5,12 @@ A Customer takes their Bag to `/checkout`, pays with a Stripe **test** card and 
 ## How it works
 
 1. The Bag holds the date and Time window for the whole Order. `lib/schedule.ts` has the rules (2 to 60 days ahead, Tuesday to Sunday, two-hour windows from 10:00 to 18:00), used by the page and again by the server.
-2. **Pay** calls a server action (`startCheckout`, `lib/orders/checkout.ts`). It prices the Bag from the database as it is now, never from anything the browser says. If a Product sold out, or a price is not the one the Customer saw, it stops there and shows what changed. Otherwise it stores exactly what is being bought in a `checkouts` row and creates a PaymentIntent for that amount.
+2. **Pay** calls a server action (`startCheckout`, `lib/orders/checkout.ts`). It prices the Bag from the database as it is now, never from anything the browser says. If a Product sold out, or a price is not the one the Customer saw, it stops there and shows what changed; so does a Message on a Product that no longer allows one. Otherwise it stores exactly what is being bought in a `checkouts` row and creates a PaymentIntent for that amount.
 3. The browser confirms the payment with Stripe's embedded card fields (Payment Element). Card details never reach our server.
 4. The server reads the PaymentIntent back from Stripe. Only a `succeeded`, test-mode payment of the right amount and currency (USD) turns the `checkouts` row into an Order, in one transaction: repeated or concurrent confirmations (and the webhook) make exactly one.
 5. `/order/{token}` shows it. The token is 32 random bytes; the Order number opens nothing. The device that paid takes the bought lines out of its Bag.
 
-A declined card stays on the page, keeps what was typed, and retries the same PaymentIntent. An abandoned checkout makes no Order. If a response is lost after paying, the next press of Pay finds the earlier payment and shows its Order without charging again.
+A declined card stays on the page, keeps what was typed, and retries the same PaymentIntent. An abandoned checkout makes no Order. If a response is lost after paying, coming back to `/checkout` on the same device (or the next press of Pay) finds the earlier payment and shows its Order without charging again, webhook or not, even if nothing in the Bag can be bought any more.
 
 ## In Charlotte's admin
 
