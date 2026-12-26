@@ -1,19 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeDatabase, resetDatabase, setCategoryHidden, setProductStatus } from "./db";
-import {
-  addToBagButton,
-  bagLine,
-  card,
-  gridNames,
-  headerBag,
-  lemon,
-  midnight,
-  petits,
-  press,
-  quickAdd,
-  strawberry,
-  summary,
-} from "./helpers";
+import { addToBagButton, bagLine, card, gridNames, headerBag, lemon, midnight, petits, press, quickAdd, strawberry, summary, settle } from "./helpers";
 
 /*
  * These journeys change the catalogue in the database, so they run on their own,
@@ -38,9 +25,7 @@ test.describe("A Hidden Product", () => {
     await quickAdd(page, midnight.name, isMobile);
     await expect(headerBag(page, 1)).toBeVisible();
 
-    // Let the page's link prefetches finish first: one still regenerating a page while the
-    // catalogue is refreshed could store its old result as if it were new.
-    await page.waitForLoadState("networkidle");
+    await settle(page);
     await setProductStatus(midnight.slug, "hidden");
 
     await page.goto("/");

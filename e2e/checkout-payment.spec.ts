@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeDatabase, deleteOrders, orderTotals, resetDatabase, setProductStatus } from "./db";
-import { headerBag, midnight, press } from "./helpers";
+import { headerBag, midnight, press, settle } from "./helpers";
 import { HAS_STRIPE_KEYS, PAYS, atCheckout, fillCard, payButton } from "./payment";
 
 /*
@@ -75,6 +75,7 @@ test("a declined card keeps what was typed, and a good one then makes exactly on
 test("a Product marked Sold out during checkout stops the payment and shows the change", async ({ page, isMobile }) => {
   await atCheckout(page, isMobile);
   await fillCard(page, PAYS);
+  await settle(page);
   await setProductStatus(midnight.slug, "sold-out");
   await press(payButton(page));
 

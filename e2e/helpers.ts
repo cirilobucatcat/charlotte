@@ -41,6 +41,20 @@ export async function hydrated(locator: Locator) {
     .toBe(true);
 }
 
+/**
+ * Wait for the page's own requests, link prefetches included, before changing the catalogue or
+ * leaving the shop to change it. Next.js dates a cached page when it is written, so one still being
+ * rebuilt from the old data when the data changes can look fresh and stay stale (see README,
+ * Testing). `networkidle` covers what a full page load started, not a move inside the app.
+ */
+export const settle = (page: Page) => page.waitForLoadState("networkidle");
+
+/** Click a control that changes what the shop shows. */
+export async function change(page: Page, locator: Locator) {
+  await settle(page);
+  await press(locator);
+}
+
 /** Click a control once React is ready for it. */
 export async function press(locator: Locator) {
   await hydrated(locator);

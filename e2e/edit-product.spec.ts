@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeDatabase, resetDatabase } from "./db";
-import { addToBagButton, bagLine, chooseOptions, gridNames, hydrated, midnight, petits, press, strawberry, summary } from "./helpers";
+import { addToBagButton, bagLine, chooseOptions, gridNames, hydrated, midnight, petits, press, strawberry, summary, settle } from "./helpers";
 import { groupFields, openEditor, saveChanges, signInForTest, sizeFields } from "./inventory";
 
 /*
@@ -21,8 +21,7 @@ async function bagWithStrawberry(page: Page, size?: string) {
   if (size) await chooseOptions(page, { size });
   await press(addToBagButton(page));
   await expect(page.getByRole("status").filter({ hasText: "Added to your bag" })).toBeVisible();
-  // Let the page's link prefetches finish, so none is rebuilding a page when its data changes.
-  await page.waitForLoadState("networkidle");
+  await settle(page);
 }
 
 test.describe("Editing a Product", () => {
